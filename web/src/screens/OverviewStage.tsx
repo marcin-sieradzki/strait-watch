@@ -11,6 +11,7 @@ import { VesselHoverName, type HoverReporter } from '../picking/VesselHoverName.
 import type { VesselHover } from '../picking/VesselPicking.tsx'
 import { OVERVIEW_LAND_URL, closeUpLandUrl } from '../land/land.ts'
 import { useLand } from '../land/useLand.ts'
+import { PlaceLabels } from '../places/PlaceLabels.tsx'
 import { SEA } from '../scene/colours.ts'
 import { VesselSearch } from '../search/VesselSearch.tsx'
 import { useReducedMotion } from '../view/useReducedMotion.ts'
@@ -31,8 +32,7 @@ const Scene = dynamic(() => import('../scene/Scene.tsx').then((m) => m.Scene), {
 
 /**
  * The scene with the Overview's flat land (the sea alone until it has loaded, or if it can't) and
- * the fine land of the Close-up being entered, shown or left,
- * the Vessels streamed from the worker and the Feed Notice when they may not be current, the Strait markers, the top bar with the Strait buttons and search, and the Close-up panel with its Back button. `data-view` names the view
+ * the fine land of the Close-up being entered, shown or left, the Vessels streamed from the worker and the Feed Notice when they may not be current, the place names, the Strait markers, the top bar with the Strait buttons and search, and the Close-up panel with its Back button. `data-view` names the view
  * state and `data-picked` the picked Vessel's MMSI, for the journeys in `e2e/`.
  *
  * Clicking a Vessel and choosing a search result (VesselSearch, in the top bar) both go
@@ -49,6 +49,7 @@ export function OverviewStage() {
   const veil = useRef<HTMLDivElement | null>(null)
   const card = useRef<HTMLDivElement | null>(null)
   const markers = useRef(new Map<StraitId, HTMLElement>())
+  const places = useRef(new Map<string, HTMLElement>())
   const feed = useFeed()
   const notice = useFeedNotice(feed.client)
   const pick = useCallback(
@@ -74,6 +75,7 @@ export function OverviewStage() {
         reducedMotion={reducedMotion}
         veilRef={veil}
         markersRef={markers}
+        placesRef={places}
         vessels={feed.store}
         onPickVessel={pickVessel}
         onHoverVessel={hover}
@@ -81,6 +83,7 @@ export function OverviewStage() {
       />
       <VesselHoverName store={feed.store} reporterRef={hoverName} />
       <div ref={veil} className={styles.veil} style={VEIL_STYLE} aria-hidden />
+      <PlaceLabels view={view} labelsRef={places} />
       {view.kind === 'overview' ? <StraitMarkers markersRef={markers} onPick={pick} /> : null}
       <FeedNotice className={styles.notice} notice={notice} />
       <div className={styles.controls}>
