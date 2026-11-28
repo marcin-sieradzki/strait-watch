@@ -1,0 +1,3 @@
+# The worker runs on Fly.io, in Stockholm
+
+The always-on worker (ADR 0002) runs as a single 256 MB `shared-cpu-1x` Fly.io Machine in Stockholm (`arn`), which keeps it near the data. It costs about $2 to $4 a month at list price, and Marcin already has Fly.io credits. We considered Railway (a $5 a month flat fee), Render ($7 a month for the cheapest worker), a Cloudflare Durable Object (billed for the whole time it holds the outbound socket open) and Marcin's Mac (the map goes dark whenever the Mac sleeps). It must stay one Machine: aisstream allows 3 connections per key, and two workers would each hold half the audience.

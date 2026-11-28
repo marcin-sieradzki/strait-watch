@@ -1,0 +1,3 @@
+# The worker streams to browsers over SSE, with no store in between
+
+Each browser opens a Server-Sent Events stream straight to the worker. It gets a full snapshot of every Vessel first, and then one batch of changes per second. We considered having the worker write snapshots to Redis and the Next.js app poll them, but that adds a hop, a store and polling delay for no gain: the Watch Area holds at most a few hundred Vessels at once, and one small worker can fan that out to a demo's audience. The worker is therefore a public endpoint, and browsers connect to it on a different origin from the web app.

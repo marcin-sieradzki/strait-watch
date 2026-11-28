@@ -1,0 +1,3 @@
+# Everything shares one projection: UTM zone 32N in metres
+
+The bake, the worker and the web scene all work in ETRS89 / UTM zone 32N (EPSG:25832), the Danish national grid, in metres. The worker converts each Position Report from lat/lon once and sends metres. A Close-up is then just a crop of the same space as the Overview, and a Vessel needs no conversion when the camera flies between them. The scene subtracts a fixed origin near the middle of the Watch Area so float32 GPU buffers keep their precision. Bornholm lies in zone 33, but zone 32 distortion there is small enough for a demo. Changing the projection means re-baking all terrain and changing the worker's wire format.
