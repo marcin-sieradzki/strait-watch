@@ -154,6 +154,11 @@ describe('warmStartFromEnv', () => {
     expect(warmStartFromEnv({ UPSTASH_REDIS_REST_TOKEN: 't' })).toBeNull()
   })
 
+  it('is off, never throwing, when the Upstash URL is not a URL', () => {
+    const env = { UPSTASH_REDIS_REST_URL: '[SENSITIVE]', UPSTASH_REDIS_REST_TOKEN: '[SENSITIVE]' }
+    expect(warmStartFromEnv(env)).toBeNull()
+  })
+
   it('uses the default key, or WARM_START_KEY when it is set', () => {
     const env = { UPSTASH_REDIS_REST_URL: 'https://x.upstash.io', UPSTASH_REDIS_REST_TOKEN: 't' }
     expect(warmStartFromEnv(env)?.key).toBe('strait-watch:registry')

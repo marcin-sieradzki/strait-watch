@@ -47,7 +47,7 @@ const feed =
     : { feed: 'capture', capture: String(choice.capture), speed: choice.speed, loop: choice.loop }
 
 const warmStart = warmStartFromEnv(process.env) ?? undefined
-if (!warmStart) jsonLog({ event: 'warm-start-off', reason: 'no Upstash env' })
+if (!warmStart) jsonLog({ event: 'warm-start-off', reason: 'Upstash env missing or invalid' })
 
 const worker = createWorker({
   source,

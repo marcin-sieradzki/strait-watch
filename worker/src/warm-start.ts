@@ -106,8 +106,14 @@ export function warmStartFromEnv(env: Record<string, string | undefined>): WarmS
   const url = env.UPSTASH_REDIS_REST_URL
   const token = env.UPSTASH_REDIS_REST_TOKEN
   if (!url || !token) return null
-  // Raw strings back from `get`: the value is base64, never JSON to parse.
-  const redis = new Redis({ url, token, automaticDeserialization: false })
+  let redis: Redis
+  try {
+    // Raw strings back from `get`: the value is base64, never JSON to parse.
+    redis = new Redis({ url, token, automaticDeserialization: false })
+  } catch {
+    // A bad secret (say, Vercel's "[SENSITIVE]" placeholder) turns the cache off, never the worker.
+    return null
+  }
   return {
     store: {
       get: (key) => redis.get<string>(key),
