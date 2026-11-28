@@ -15,7 +15,8 @@ export type Changes = { changed: Vessel[]; removed: Mmsi[] }
  * Every Vessel's latest state, built from the messages a Feed Source yields. A Vessel is visible
  * only once it has sent a Position Report; Transponder Facts that arrive earlier wait for it.
  * A Vessel goes Stale 10 minutes after its last Position Report and is removed after 30, along
- * with its Transponder Facts; both show up in the next `takeChanges`.
+ * with its Transponder Facts; both show up in the next `takeChanges`. Facts for an MMSI with no
+ * Position Report are forgotten 30 minutes after they last arrived.
  * Pure apart from the injected clock, which stamps each Position Report and ages the Vessels.
  */
 export type VesselRegistry = {
@@ -33,13 +34,21 @@ export type VesselRegistry = {
 
 export function createVesselRegistry({ clock }: { clock: Pick<Clock, 'now'> }): VesselRegistry {
   const facts = new Map<Mmsi, TransponderFacts>()
+  /** When facts last arrived for each MMSI that has no visible Vessel yet. */
+  const factsAt = new Map<Mmsi, number>()
   const vessels = new Map<Mmsi, Vessel>()
   const changed = new Set<Mmsi>()
   const removed = new Set<Mmsi>()
 
-  /** Marks Stale and removes Vessels by the age of their last Position Report. */
+  /** Marks Stale and removes Vessels by the age of their last Position Report, and forgets
+   * waiting Transponder Facts that no Position Report followed. */
   const age = () => {
     const now = clock.now()
+    for (const [mmsi, at] of factsAt) {
+      if (now - at < REMOVE_AFTER_MS) continue
+      factsAt.delete(mmsi)
+      facts.delete(mmsi)
+    }
     for (const [mmsi, vessel] of vessels) {
       const silentFor = now - vessel.lastReportAt
       if (silentFor >= REMOVE_AFTER_MS) {
@@ -64,11 +73,14 @@ export function createVesselRegistry({ clock }: { clock: Pick<Clock, 'now'> }): 
         if (vessel) {
           vessels.set(mmsi, withFacts(vessel, merged))
           changed.add(mmsi)
+        } else {
+          factsAt.set(mmsi, clock.now())
         }
         return
       }
       const { x, y } = toUtm(message.lat, message.lon)
       const base: Vessel = vessels.get(mmsi) ?? withFacts(blankVessel(mmsi), facts.get(mmsi) ?? {})
+      factsAt.delete(mmsi)
       vessels.set(mmsi, {
         ...base,
         x,

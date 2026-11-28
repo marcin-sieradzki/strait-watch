@@ -88,6 +88,24 @@ describe('the Vessel Registry over time', () => {
     expect(registry.snapshot()[0].name).toBeNull()
   })
 
+  it('forgets Transponder Facts for an MMSI that sends no Position Report within 30 minutes', () => {
+    const clock = manualClock()
+    const registry = createVesselRegistry({ clock })
+    registry.apply({ kind: 'facts', mmsi: 265000002, facts: { name: 'BALTIC TANKER' } })
+    clock.advance(20 * MINUTE)
+    registry.apply({ kind: 'facts', mmsi: 265000002, facts: { callSign: 'SBTX' } })
+    clock.advance(29 * MINUTE)
+    registry.apply(report(265000002))
+    // Refreshed at 20 minutes, so still held 29 minutes later.
+    expect(registry.snapshot()[0]).toMatchObject({ name: 'BALTIC TANKER', callSign: 'SBTX' })
+
+    registry.apply({ kind: 'facts', mmsi: 211000003, facts: { name: 'GHOST' } })
+    clock.advance(30 * MINUTE)
+    registry.takeChanges()
+    registry.apply(report(211000003))
+    expect(registry.snapshot().find((v) => v.mmsi === 211000003)?.name).toBeNull()
+  })
+
   it('ages restored Vessels on its first pass: Stale if silent 10 minutes, removed if 30', () => {
     const clock = manualClock()
     const source = createVesselRegistry({ clock })
