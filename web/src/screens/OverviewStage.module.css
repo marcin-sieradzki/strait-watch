@@ -45,7 +45,8 @@
   inline-size: min(16rem, 100%);
 }
 
-/* The Feed Notice sits at the bottom, above the credits and clear of the picker and Close-up panel. */
+/* The Feed Notice sits at the bottom, above the credits and clear of the picker and Close-up panel.
+   The 3rem (and the phone's 4.5rem) clear the credit line: Perron has no token for that height. */
 .notice {
   position: absolute;
   bottom: calc(max(var(--perron-space-200), env(safe-area-inset-bottom, 0px)) + 3rem);
@@ -57,7 +58,8 @@
 }
 
 /* On a phone (PHONE_VIEWPORT in terrain/overview-file.ts) the credit line wraps to two or three
-   lines, so the notice sits higher, clear of it. */
+   lines, so the notice sits higher, clear of it. Raw sizes: a media query can't read a custom
+   property, and this one must match PHONE_VIEWPORT, not Perron's phone breakpoint. */
 @media (max-width: 600px), (max-height: 500px) {
   .notice {
     bottom: calc(max(var(--perron-space-200), env(safe-area-inset-bottom, 0px)) + 4.5rem);
@@ -65,6 +67,7 @@
 }
 
 .notice > * {
-  inline-size: min(24rem, 100%);
+  /* A transient status, as wide as Perron's Toast. */
+  inline-size: min(var(--perron-size-toast-width), 100%);
   pointer-events: auto;
 }
