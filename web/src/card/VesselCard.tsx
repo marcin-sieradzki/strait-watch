@@ -1,0 +1,82 @@
+'use client'
+
+import { FactList, Section, Tag } from '@mylder/perron'
+import { DetailPanel } from '@mylder/perron/patterns'
+import type { Mmsi, Vessel } from '@strait-watch/ais'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import type { VesselStore } from '../feed/vessel-store.ts'
+import styles from './VesselCard.module.css'
+import { motionFacts, transponderFacts, vesselTitle, voyageFacts } from './vessel-facts.ts'
+
+/** How often "Last report" counts up. */
+const TICK_MS = 1_000
+
+/** The browser's clock, re-read every second while mounted. */
+function useNow(): number {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), TICK_MS)
+    return () => clearInterval(timer)
+  }, [])
+  return now
+}
+
+/**
+ * The picked Vessel's Card: Perron's detail panel beside the scene (non-modal, so the scene stays
+ * usable), with the Transponder Facts, Nav Status, speed, course, a live "last report" age, and
+ * the Crew-entered Voyage labelled as entered by the crew. Fields the transponder hasn't sent show
+ * as unknown. It re-renders when the store applies an event and once a second; when the Vessel
+ * leaves the store it keeps showing what was last known. No load estimate: the stream carries no
+ * design draught to estimate it from.
+ *
+ * Esc is the view state machine's (Card first, then the Close-up), so the panel's own Esc is
+ * ignored here; the close button calls `onClose`.
+ */
+export function VesselCard({
+  store,
+  mmsi,
+  onClose,
+}: {
+  store: VesselStore
+  mmsi: Mmsi
+  onClose: () => void
+}) {
+  const current = useSyncExternalStore(
+    store.subscribe,
+    () => store.get(mmsi),
+    () => store.get(mmsi),
+  )
+  const lastKnown = useRef<Vessel | undefined>(current)
+  if (current) lastKnown.current = current
+  const vessel = current ?? lastKnown.current
+  const now = useNow()
+  if (!vessel) return null
+
+  const serverNow = store.serverNow(now)
+  const age = serverNow === null ? null : serverNow - vessel.lastReportAt
+
+  return (
+    <DetailPanel
+      open
+      title={vesselTitle(vessel)}
+      className={styles.card}
+      onClose={(_event, reason) => {
+        if (reason !== 'escape-key') onClose()
+      }}
+    >
+      <FactList items={transponderFacts(vessel)} />
+      <FactList items={motionFacts(vessel, age)} />
+      <Section
+        title="Voyage"
+        aria-label="Voyage, entered by crew"
+        action={
+          <Tag variant="dashed" color="info">
+            Entered by crew
+          </Tag>
+        }
+      >
+        <FactList items={voyageFacts(vessel)} />
+      </Section>
+    </DetailPanel>
+  )
+}
