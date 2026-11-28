@@ -7,6 +7,7 @@ import type { LogEntry } from './log.ts'
 import { createWorker, type Worker } from './worker.ts'
 import { manualClock } from './testing/manual-clock.ts'
 import { openStream, type SseFrame } from './testing/sse-client.ts'
+import { fakeRedis } from './testing/fake-redis.ts'
 
 const HANDFUL = readFileSync(new URL('./fixtures/handful.ndjson', import.meta.url), 'utf8')
 const START = Date.parse('2026-11-28T12:00:00.000Z')
@@ -399,5 +400,48 @@ describe('origins', () => {
     expect(stream.status).toBe(200)
     expect(stream.headers.get('access-control-allow-origin')).toBeNull()
     stream.close()
+  })
+})
+
+describe('the warm start', () => {
+  it("fills a browser's first snapshot after a restart with the saved Vessels and their Transponder Facts", async () => {
+    const redis = fakeRedis()
+    const clock = manualClock(START)
+    const before = createWorker({
+      source: captureSource(HANDFUL, { speed: 1, clock }),
+      clock,
+      warmStart: { store: redis, log: () => {} },
+    })
+    await before.start()
+    clock.advance(30_000) // the whole Capture, then the first save
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    await before.stop()
+
+    // A restart: the new source has sent nothing yet.
+    const silent = { start() {}, stop() {} }
+    const after = createWorker({
+      source: silent,
+      clock,
+      warmStart: { store: redis, log: () => {} },
+    })
+    running = after
+    await new Promise<void>((resolve) => after.server.listen(0, '127.0.0.1', resolve))
+    await after.start()
+    const { port } = after.server.address() as AddressInfo
+
+    const stream = await openStream(`http://127.0.0.1:${port}/events`)
+    const snapshot = eventOf<SnapshotEvent>(await stream.next(), 'snapshot')
+    stream.close()
+
+    const vessels = byMmsi(snapshot.vessels)
+    expect([...vessels.keys()].sort()).toEqual([219000001, 219000004, 244000005, 265000002])
+    expect(vessels.get(219000001)).toMatchObject({
+      name: 'PEARL SEAWAYS',
+      callSign: 'OXAB2',
+      vesselClass: 'passenger',
+      destination: 'OSLO',
+      lastReportAt: START + 5_000,
+    })
+    expect(vessels.get(219000004)).toMatchObject({ name: 'LILLE KARL', shipType: 72 })
   })
 })

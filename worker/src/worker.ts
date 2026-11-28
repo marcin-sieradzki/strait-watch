@@ -6,13 +6,14 @@ import type { FeedSource } from './feed-source.ts'
 import { jsonLog, type Log } from './log.ts'
 import { originPolicyFromEnv, type OriginPolicy } from './origins.ts'
 import { createVesselRegistry } from './vessel-registry.ts'
+import { createWarmStart, type WarmStartOptions } from './warm-start.ts'
 
 export type Worker = {
   /** The HTTP server: `GET /events` is the SSE stream, `GET /health` the HealthReport. Call
    * `listen` on it. */
   server: Server
-  /** Starts the Feed Source and the broadcast timers. */
-  start(): void
+  /** Loads the warm start (if any), then starts the Feed Source and the timers. Never rejects. */
+  start(): Promise<void>
   /** Stops the source, ends every stream and closes the server. */
   stop(): Promise<void>
 }
@@ -27,6 +28,7 @@ export function createWorker({
   allowOrigin = originPolicyFromEnv({}),
   maxClients = DEFAULT_MAX_CLIENTS,
   log = jsonLog,
+  warmStart: warmStartOptions,
 }: {
   source: FeedSource
   clock?: Clock
@@ -36,8 +38,12 @@ export function createWorker({
   maxClients?: number
   /** Where connects, disconnects and refusals are logged; JSON lines on stdout by default. */
   log?: Log
+  /** Where the registry is saved and loaded across restarts; off when left out (ADR 0008). */
+  warmStart?: WarmStartOptions
 }): Worker {
   const registry = createVesselRegistry({ clock })
+  const warmStart =
+    warmStartOptions && createWarmStart({ log, ...warmStartOptions, registry, clock })
   const broadcaster = createBroadcaster({ registry, clock, log })
   let lastMessageAt: number | null = null
 
@@ -98,14 +104,21 @@ export function createWorker({
   return {
     server,
     start() {
-      source.start((message) => {
-        lastMessageAt = clock.now()
-        registry.apply(message)
-      })
-      broadcaster.start()
+      const run = () => {
+        source.start((message) => {
+          lastMessageAt = clock.now()
+          registry.apply(message)
+        })
+        broadcaster.start()
+        warmStart?.start()
+      }
+      // Without a warm start, everything starts synchronously.
+      if (!warmStart) return Promise.resolve(run())
+      return warmStart.load().then(run)
     },
     stop() {
       source.stop()
+      warmStart?.stop()
       broadcaster.stop()
       return new Promise((resolve) => {
         server.closeAllConnections()
