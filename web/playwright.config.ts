@@ -20,7 +20,10 @@ export default defineConfig({
     // Optional override for sandboxes that ship a different Chromium build.
     launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined },
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  // The `chromium` channel runs Chrome's new headless mode, which draws on the GPU; the default
+  // headless shell falls back to SwiftShader at a few frames a second, and flights (timed in
+  // frames, at most 50 ms each) then outlast the journeys' timeouts.
+  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], channel: 'chromium' } }],
   webServer: [
     {
       // As `npm run dev:local` runs it: the Capture on a loop, and never the live feed.

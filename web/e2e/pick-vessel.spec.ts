@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 // Fed by the local worker replaying the Capture (playwright.config.ts).
 const FLIGHT = { timeout: 15_000 }
 const LOAD = { timeout: 60_000 }
+const ZOOM_TICKS = 8
 
 function view(page: Page) {
   return page.locator('[data-view]')
@@ -15,16 +16,26 @@ async function overVessel(page: Page): Promise<boolean> {
 
 /**
  * Moves the mouse in rings out from Øresund's marker (skipping the marker itself) until it rests
- * on a Vessel, and clicks it. Returns false if none is found within `radius` px.
+ * on a Vessel, and clicks it. Returns false if none is found within `radius` px. The search
+ * starts after the last point `from.tried` reached, so a Vessel found and turned down on an
+ * earlier call isn't found again: the points are taken from the marker, and the marker and the
+ * Vessels move together on screen when the camera follows a picked Vessel.
  */
-async function clickVesselNearOresund(page: Page, radius = 60): Promise<boolean> {
+async function clickVesselNearOresund(
+  page: Page,
+  from: { tried: number },
+  radius = 60,
+): Promise<boolean> {
   const marker = await page.getByRole('button', { name: 'Fly into Øresund' }).boundingBox()
   if (!marker) return false
   const cx = marker.x + marker.width / 2
   const cy = marker.y + marker.height / 2
+  let point = 0
   for (let r = 4; r <= radius; r += 3) {
     const steps = Math.max(8, Math.round((2 * Math.PI * r) / 3))
     for (let i = 0; i < steps; i++) {
+      if (point++ < from.tried) continue
+      from.tried = point
       const x = cx + r * Math.cos((2 * Math.PI * i) / steps)
       const y = cy + r * Math.sin((2 * Math.PI * i) / steps)
       const onMarker =
@@ -41,6 +52,7 @@ async function clickVesselNearOresund(page: Page, radius = 60): Promise<boolean>
       return true
     }
   }
+  from.tried = 0
   return false
 }
 
@@ -50,16 +62,29 @@ test('clicks a Vessel in Øresund, flies into the Close-up with its Card, and Es
   await page.goto('/')
   await expect(view(page)).toHaveAttribute('data-view', 'overview')
   await expect(page.getByRole('progressbar', { name: 'Loading the coast' })).toBeHidden(LOAD)
+  // In the Overview a Strait's extent is only a few px across, mostly under its marker: zoom in
+  // so its Vessels show around the marker.
+  await page.mouse.move(640, 360)
+  for (let i = 0; i < ZOOM_TICKS; i++) {
+    await page.mouse.wheel(0, -200)
+    await page.waitForTimeout(50)
+  }
+  await page.waitForTimeout(1_000)
 
   // Vessels arrive with the stream's snapshot; a Vessel just outside the Strait opens its Card in
-  // the Overview instead, so close it and look again.
+  // the Overview instead, so close it and look further out.
+  const search = { tried: 0 }
   await expect
     .poll(
       async () => {
-        if (!(await clickVesselNearOresund(page))) return 'no Vessel found'
+        if (!(await clickVesselNearOresund(page, search))) return 'no Vessel found'
         await page.waitForTimeout(200)
         const kind = await view(page).getAttribute('data-view')
-        if (kind === 'overview') await page.keyboard.press('Escape')
+        if (kind === 'overview') {
+          await page.keyboard.press('Escape')
+          // Let the camera finish following the turned-down Vessel before searching again.
+          await page.waitForTimeout(1_000)
+        }
         return kind
       },
       { timeout: 60_000, intervals: [500] },
