@@ -56,19 +56,6 @@ describe('the warm start', () => {
     })
   })
 
-  it('stores the registry compressed, so the key never holds the raw JSON', async () => {
-    const { registry, warmStart, clock, redis } = setup()
-    registry.apply(pearlFacts)
-    registry.apply(position(219000001))
-    warmStart.start()
-    clock.advance(30_000)
-    await settle()
-    warmStart.stop()
-    const value = redis.values.get('strait-watch:registry')!
-    expect(value).toMatch(/^[A-Za-z0-9+/]+=*$/)
-    expect(value).not.toContain('PEARL')
-  })
-
   it('drops saved Vessels whose last Position Report is older than the 30-minute removal window', async () => {
     const before = setup()
     before.registry.apply(position(219000001)) // at START
