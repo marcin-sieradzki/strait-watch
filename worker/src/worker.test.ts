@@ -183,6 +183,57 @@ describe('the worker replaying a Capture', () => {
   })
 })
 
+describe('Vessels that fall silent', () => {
+  const MINUTE = 60_000
+
+  /** Reads frames until the next batch, skipping heartbeats. */
+  async function nextBatch(stream: Awaited<ReturnType<typeof openStream>>) {
+    for (;;) {
+      const frame = await stream.next()
+      if (frame.kind === 'event') return eventOf<BatchEvent>(frame, 'batch')
+    }
+  }
+
+  it('go out in a batch as Stale 10 minutes after their last report, and as removed after 30', async () => {
+    const { clock, url } = await startWorker()
+    clock.advance(6_000) // the whole Capture
+    const stream = await openStream(url)
+    await stream.next() // snapshot
+
+    // The tanker last reported at 1 s, the Class B ships at 3 s and 4 s, the Pearl at 5 s.
+    clock.advance(10 * MINUTE - 5_000)
+    let batch = await nextBatch(stream)
+    expect(batch.serverTime).toBe(START + 10 * MINUTE + 1_000)
+    expect(batch.changed).toMatchObject([{ mmsi: 265000002, stale: true }])
+    expect(batch.removed).toEqual([])
+    clock.advance(4_000)
+    const staleLater = [await nextBatch(stream), await nextBatch(stream), await nextBatch(stream)]
+    expect(staleLater.map((b) => [b.serverTime - START - 10 * MINUTE, b.changed])).toMatchObject([
+      [3_000, [{ mmsi: 219000004, stale: true }]],
+      [4_000, [{ mmsi: 244000005, stale: true }]],
+      [5_000, [{ mmsi: 219000001, stale: true }]],
+    ])
+
+    clock.advance(20 * MINUTE - 4_000)
+    batch = await nextBatch(stream)
+    expect(batch).toEqual({
+      serverTime: START + 30 * MINUTE + 1_000,
+      changed: [],
+      removed: [265000002],
+    })
+    stream.close()
+  })
+
+  it('are missing from the snapshot of a browser that connects after removal', async () => {
+    const { clock, url } = await startWorker()
+    clock.advance(31 * MINUTE)
+    const stream = await openStream(url)
+    const snapshot = eventOf<SnapshotEvent>(await stream.next(), 'snapshot')
+    stream.close()
+    expect(snapshot.vessels).toEqual([])
+  })
+})
+
 describe('origins', () => {
   it.each([
     'https://strait-watch.marcinsieradzki.com',
