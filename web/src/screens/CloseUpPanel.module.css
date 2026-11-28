@@ -1,0 +1,18 @@
+.panel {
+  display: grid;
+  gap: var(--perron-space-200);
+  inline-size: min(24rem, 100%);
+  padding: var(--perron-space-200) var(--perron-space-300);
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--perron-space-200);
+}
+
+.name {
+  margin: 0;
+}

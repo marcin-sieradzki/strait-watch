@@ -1,5 +1,6 @@
 import { WATCH_AREA, toScene } from '@strait-watch/ais'
-import { PerspectiveCamera, Vector3 } from 'three'
+import { PerspectiveCamera } from 'three'
+import { FOV, framingDistance, standSouthOf } from './frame.ts'
 import { seaLevelPoint } from './space.ts'
 
 export type CameraView = {
@@ -10,8 +11,7 @@ export type CameraView = {
   far: number
 }
 
-/** The prototype's look: a long lens, tilted 0.55 rad off straight down, north up the screen. */
-const FOV = 28
+/** The prototype's look: tilted 0.55 rad off straight down, north up the screen. */
 const TILT = 0.55
 /** How much of the screen the Watch Area may fill on its tighter axis. */
 const FILL = 0.94
@@ -24,39 +24,15 @@ export function overviewCamera(aspect: number): CameraView {
   const { minX, minY, maxX, maxY } = WATCH_AREA.utm
   const centre = toScene((minX + maxX) / 2, (minY + maxY) / 2)
   const target = seaLevelPoint(centre.x, centre.y)
-  const corners = [
-    [minX, minY],
-    [maxX, minY],
-    [minX, maxY],
-    [maxX, maxY],
-  ].map(([x, y]) => {
-    const scene = toScene(x!, y!)
-    return seaLevelPoint(scene.x, scene.y)
-  })
-
-  const camera = new PerspectiveCamera(FOV, aspect, 1, 1e8)
-  const fits = (distance: number) => {
-    standAt(camera, target, distance)
-    return corners.every((corner) => {
-      const p = corner.clone().project(camera)
-      return Math.abs(p.x) <= FILL && Math.abs(p.y) <= FILL && p.z < 1
-    })
-  }
-  // The Watch Area fits from far enough away; halve the gap to the closest distance that fits.
-  let near = 1_000
-  let far = 1e7
-  for (let i = 0; i < 40; i++) {
-    const mid = (near + far) / 2
-    if (fits(mid)) far = mid
-    else near = mid
-  }
-  standAt(camera, target, far)
+  const distance = framingDistance(WATCH_AREA.utm, aspect, TILT, FILL)
+  const camera = new PerspectiveCamera(FOV, aspect)
+  standSouthOf(camera, target, distance, TILT)
   return {
     position: camera.position.toArray(),
     target: target.toArray(),
     fov: FOV,
-    near: far / 100,
-    far: far * 12,
+    near: distance / 100,
+    far: distance * 12,
   }
 }
 
@@ -68,16 +44,5 @@ export function placeCamera(camera: PerspectiveCamera, view: CameraView): void {
   camera.position.set(...view.position)
   camera.lookAt(...view.target)
   camera.updateProjectionMatrix()
-  camera.updateMatrixWorld()
-}
-
-function standAt(camera: PerspectiveCamera, target: Vector3, distance: number) {
-  // South of the target and above it, looking north and down.
-  camera.position.set(
-    target.x,
-    target.y + distance * Math.cos(TILT),
-    target.z + distance * Math.sin(TILT),
-  )
-  camera.lookAt(target)
   camera.updateMatrixWorld()
 }

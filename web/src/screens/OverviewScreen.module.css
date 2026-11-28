@@ -3,12 +3,6 @@
   inset: 0;
 }
 
-.stage {
-  position: absolute;
-  inset: 0;
-  touch-action: none;
-}
-
 .credits {
   position: absolute;
   right: max(var(--perron-space-200), env(safe-area-inset-right, 0px));

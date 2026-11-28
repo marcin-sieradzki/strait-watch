@@ -114,8 +114,16 @@ export function toScene(x: number, y: number): Utm {
 
 export type StraitId = 'oresund' | 'storebaelt' | 'lillebaelt' | 'skagen'
 
-/** A Strait: one of the fixed narrow waters with its own Close-up (ADR 0005). */
-export type Strait = { id: StraitId; name: string; centre: Utm; extent: UtmBox }
+/**
+ * A Strait: one of the fixed narrow waters with its own Close-up (ADR 0005). The web app frames
+ * the Close-up's camera on `extent`.
+ */
+export type Strait = {
+  id: StraitId
+  name: string
+  centre: Utm
+  extent: UtmBox
+}
 
 /** Half the side of a Close-up's square extent, in metres. */
 const CLOSE_UP_HALF_SIDE = 10_000
@@ -136,7 +144,7 @@ function strait(id: StraitId, name: string, centre: Utm): Strait {
 
 /**
  * The Strait registry, the one place each Strait is defined. Centres are the prototype's close-up
- * centres (home-repo PR 5) in metres; adding a Strait is one entry plus a re-bake.
+ * centres (home-repo PR 5) in metres. Adding a Strait is one entry plus a re-bake.
  */
 export const STRAITS: readonly Strait[] = [
   strait('oresund', 'Øresund', { x: 728_031, y: 6_215_462 }),
@@ -144,6 +152,13 @@ export const STRAITS: readonly Strait[] = [
   strait('lillebaelt', 'Lillebælt', { x: 546_746, y: 6_150_682 }),
   strait('skagen', 'Skagen', { x: 596_471, y: 6_399_804 }),
 ]
+
+/** The registry's entry for a Strait. */
+export function straitById(id: StraitId): Strait {
+  const found = STRAITS.find((s) => s.id === id)
+  if (!found) throw new Error(`No Strait ${id} in the registry`)
+  return found
+}
 
 /** The metre box holding a lat/lon box, found by sampling its edges (they curve in UTM). */
 function boundsOfLatLonBox(box: {
