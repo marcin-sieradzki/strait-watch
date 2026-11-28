@@ -38,12 +38,13 @@ function renderCard(vessel = ferry) {
   // The browser's clock matches the server's.
   store.applySnapshot({ serverTime: T0, vessels: [vessel] }, T0)
   const onClose = vi.fn<() => void>()
+  const onEscape = vi.fn<() => void>()
   render(
     <PerronProvider locale="en">
-      <VesselCard store={store} mmsi={vessel.mmsi} onClose={onClose} />
+      <VesselCard store={store} mmsi={vessel.mmsi} onClose={onClose} onEscape={onEscape} />
     </PerronProvider>,
   )
-  return { store, onClose, card: screen.getByRole('dialog', { name: /HAMLET|Vessel 219000002/ }) }
+  return { store, onClose, onEscape, card: screen.getByRole('dialog', { name: /HAMLET|Vessel 219000002/ }) }
 }
 
 /** The value FactList shows beside a fact's name. */
@@ -126,5 +127,21 @@ describe('the Vessel Card', () => {
     const { card, onClose } = renderCard()
     fireEvent.click(within(card).getByRole('button', { name: 'Close' }))
     expect(onClose).toHaveBeenCalledOnce()
+  })
+
+  it('hands Esc to the view, once, as handled, so the view closes the Card before the Close-up', () => {
+    const { card, onClose, onEscape } = renderCard()
+    const seenByWindow: boolean[] = []
+    const onKeyDown = (event: KeyboardEvent) => seenByWindow.push(event.defaultPrevented)
+    window.addEventListener('keydown', onKeyDown)
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    act(() => {
+      card.dispatchEvent(escape)
+    })
+    window.removeEventListener('keydown', onKeyDown)
+    expect(onEscape).toHaveBeenCalledOnce()
+    expect(onClose).not.toHaveBeenCalled()
+    // Whether or not the key reaches the window, the view's own Esc listener must skip it.
+    expect(seenByWindow.every((prevented) => prevented)).toBe(true)
   })
 })

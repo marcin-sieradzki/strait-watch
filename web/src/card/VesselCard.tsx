@@ -29,17 +29,22 @@ function useNow(): number {
  * leaves the store it keeps showing what was last known. No load estimate: the stream carries no
  * design draught to estimate it from.
  *
- * Esc is the view state machine's (Card first, then the Close-up), so the panel's own Esc is
- * ignored here; the close button calls `onClose`.
+ * Esc is the view state machine's (Card first, then the Close-up). The panel swallows the Esc it
+ * dismisses on, so it is handed on as `onEscape` and marked handled, which keeps the view's own
+ * Esc listener (useView) from counting it twice. The close button calls `onClose`.
  */
 export function VesselCard({
   store,
   mmsi,
   onClose,
+  onEscape,
 }: {
   store: VesselStore
   mmsi: Mmsi
+  /** The close button. */
   onClose: () => void
+  /** Esc, pressed while the Card is open. */
+  onEscape: () => void
 }) {
   const current = useSyncExternalStore(
     store.subscribe,
@@ -60,8 +65,11 @@ export function VesselCard({
       open
       title={vesselTitle(vessel)}
       className={styles.card}
-      onClose={(_event, reason) => {
-        if (reason !== 'escape-key') onClose()
+      onClose={(event, reason) => {
+        if (reason === 'escape-key') {
+          event.preventDefault()
+          onEscape()
+        } else onClose()
       }}
     >
       <FactList items={transponderFacts(vessel)} />
