@@ -18,9 +18,14 @@
  * | 32     | 4 f64  | extent minX, minY, maxX, maxY (UTM 32N)                     |
  * | 64     | 2 f64  | quantisation scale x, y: metres per step                    |
  */
-import type { Utm, UtmBox } from './geo.ts'
+import type { StraitId, Utm, UtmBox } from './geo.ts'
 
 export const LAND_SHAPE_FORMAT_VERSION = 1
+
+/** The name, without `.bin`, of the Close-up file the bake writes for a Strait and the web app fetches. */
+export function closeUpFileName(strait: StraitId): string {
+  return `closeup-${strait}`
+}
 
 const MAGIC = [0x53, 0x57, 0x4c, 0x53] // "SWLS"
 const HEADER_BYTES = 80
