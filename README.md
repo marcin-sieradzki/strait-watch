@@ -32,7 +32,7 @@ Node 22 (`.nvmrc`). npm workspaces, each with its own `typecheck` and `test` scr
 - `ais`: the shared geo module (`ais/src/geo.ts`: UTM 32N projection, scene origin, Watch Area and Strait registry) and the worker's wire format (`ais/src/wire.ts`: the Vessel record and the `snapshot` and `batch` events).
 - `bake`: the terrain bake (a stub until ticket #5).
 - `web`: the Next.js app.
-- `worker`: the live feed worker (spec #2). It replays a Capture into a Vessel Registry and streams it over SSE at `GET /events`. Run it locally with `npm run dev:worker` (no API key; `CAPTURE`, `SPEED` and `PORT` env vars pick the Capture, the replay speed and the port, default 8080).
+- `worker`: the live feed worker (spec #2). It feeds a Vessel Registry from aisstream when `AISSTREAM_API_KEY` is set, and otherwise replays a Capture, and streams it over SSE at `GET /events`. Run it locally with `npm run dev:worker` (no API key; `CAPTURE`, `SPEED`, `LOOP` and `PORT` env vars pick the Capture, the replay speed, whether it loops (default on, `LOOP=0` plays once) and the port, default 8080). Record a Capture with `AISSTREAM_API_KEY=... npm run record --workspace worker -- --minutes 10 --out src/fixtures/watch-area.ndjson`.
 
 | Script               | What it does                                                          |
 | -------------------- | --------------------------------------------------------------------- |
