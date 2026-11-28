@@ -7,7 +7,7 @@ A live 3D view of ship traffic in Danish waters: a point-cloud Overview of the c
 - Every UI piece comes from `@mylder/perron` (ADR 0003). A local stand-in for a piece Perron lacks carries `perron-stand-in: perron#<n>` in a comment, naming the Perron issue that should replace it.
 - Nothing calls aisstream.io except the worker, and no test calls it at all: tests replay a Capture (ADRs 0002 and 0009).
 - Tests are Vitest files beside their modules. Playwright journeys run on Marcin's computer, not in the cloud.
-- `web` deploys to Vercel from main (root directory `web`); never merge a PR without Marcin's go-ahead.
+- `web` deploys to Vercel from main (root directory `web`), and a push to main touching `worker/` or `ais/` deploys the worker to Fly.io; never merge a PR without Marcin's go-ahead.
 - Skills and this file: write them with the `writing-for-agents` skill.
 
 ## Agent skills
