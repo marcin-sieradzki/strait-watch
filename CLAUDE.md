@@ -1,6 +1,6 @@
 # Strait Watch
 
-A live 3D view of ship traffic in Danish waters: a point-cloud Overview of the coast with every ship AIS reports there, and a Close-up of each Strait. npm workspaces: `web` (Next.js 16, React 19, TypeScript, React Three Fiber, Perron `@mylder/perron`), `bake` (terrain bake), `ais` (shared geo and AIS types). See `README.md`.
+A live 3D view of ship traffic in Danish waters: a point-cloud Overview of the coast with every ship AIS reports there, and a Close-up of each Strait. npm workspaces: `web` (Next.js 16, React 19, TypeScript, React Three Fiber, Perron `@mylder/perron`), `bake` (terrain bake), `worker` (aisstream to SSE, Node), `ais` (shared geo, AIS and wire types). See `README.md`.
 
 - Work is done when `npm run check` passes at the repo root (types, lint, format and unit tests in every workspace).
 - Everything is in UTM 32N metres through `ais/src/geo.ts` (ADR 0011): import the projection, the Watch Area, the scene origin and the Strait registry from `@strait-watch/ais`, never redefine them.

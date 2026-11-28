@@ -29,15 +29,17 @@ A live 3D view of ship traffic in Danish waters. A stippled point-cloud overview
 
 Node 22 (`.nvmrc`). npm workspaces, each with its own `typecheck` and `test` scripts that the root runs:
 
-- `ais`: the shared geo module (`ais/src/geo.ts`: UTM 32N projection, scene origin, Watch Area and Strait registry), and later the AIS message and Vessel types.
+- `ais`: the shared geo module (`ais/src/geo.ts`: UTM 32N projection, scene origin, Watch Area and Strait registry) and the worker's wire format (`ais/src/wire.ts`: the Vessel record and the `snapshot` and `batch` events).
 - `bake`: the terrain bake (a stub until ticket #5).
 - `web`: the Next.js app.
+- `worker`: the live feed worker (spec #2). It replays a Capture into a Vessel Registry and streams it over SSE at `GET /events`. Run it locally with `npm run dev:worker` (no API key; `CAPTURE`, `SPEED` and `PORT` env vars pick the Capture, the replay speed and the port, default 8080).
 
-| Script          | What it does                                                          |
-| --------------- | --------------------------------------------------------------------- |
-| `npm run dev`   | Runs the web app locally.                                             |
-| `npm run build` | Builds the web app for production.                                    |
-| `npm run check` | Types, lint, format check and unit tests in every workspace: the bar. |
+| Script               | What it does                                                          |
+| -------------------- | --------------------------------------------------------------------- |
+| `npm run dev`        | Runs the web app locally.                                             |
+| `npm run dev:worker` | Runs the worker locally, replaying a Capture.                         |
+| `npm run build`      | Builds the web app for production.                                    |
+| `npm run check`      | Types, lint, format check and unit tests in every workspace: the bar. |
 
 ## Deploying
 
