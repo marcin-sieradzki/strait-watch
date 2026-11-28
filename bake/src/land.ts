@@ -1,10 +1,14 @@
 /**
- * Land against sea, from the land polygons: an exact even-odd point-in-polygon test, fast enough
- * for millions of sample points against millions of coastline edges.
+ * Land against sea, from the land polygons: an exact nonzero-winding point-in-polygon test, fast
+ * enough for millions of sample points against millions of coastline edges.
  *
- * The extent is cut into square cells. Each cell knows whether its centre is on land (a ray from
- * far west, counted once per row of cells) and which polygon edges cross it. A point then starts
- * from its cell centre's answer and flips it once for each edge that the short segment from the
+ * Nonzero, not even-odd: osmdata's split land polygons overlap their neighbours by 0.0005° (about
+ * 55 m) along every cut, and ground inside two pieces must stay land. Shapefiles wind a polygon's
+ * holes against its outer ring, so a hole still winds back to zero and stays sea.
+ *
+ * The extent is cut into square cells. Each cell knows its centre's winding number (a ray from far
+ * west, counted once per row of cells) and which polygon edges cross it. A point then starts from
+ * its cell centre's winding and steps it by one for each edge that the short segment from the
  * centre to the point crosses, so it only ever looks at the edges in its own cell.
  */
 import type { UtmBox } from '@strait-watch/ais'
@@ -88,25 +92,30 @@ export function indexLand(rings: Float64Array[], extent: UtmBox, cellSize: numbe
     })
   }
 
-  // Each cell centre's answer: the parity of edges crossing its row's centre line to its west.
-  const centreIsLand = new Uint8Array(nx * ny)
+  // Each cell centre's winding: edges crossing its row's centre line to its west, +1 going north
+  // and -1 going south.
+  const centreWinding = new Int32Array(nx * ny)
   for (let r = 0; r < ny; r++) {
     const y = extent.minY + (r + 0.5) * cellSize
-    const crossings: number[] = []
+    const crossings: { x: number; winding: number }[] = []
     for (let k = rowCounts[r]!; k < rowCounts[r + 1]!; k++) {
       const e = rowEdges[k]!
       const ax = edges[e * 4]!
       const ay = edges[e * 4 + 1]!
       const bx = edges[e * 4 + 2]!
       const by = edges[e * 4 + 3]!
-      if (ay > y !== by > y) crossings.push(ax + ((y - ay) * (bx - ax)) / (by - ay))
+      if (ay > y !== by > y) {
+        crossings.push({ x: ax + ((y - ay) * (bx - ax)) / (by - ay), winding: by > ay ? 1 : -1 })
+      }
     }
-    crossings.sort((a, b) => a - b)
+    crossings.sort((a, b) => a.x - b.x)
     let west = 0
+    let winding = 0
     for (let c = 0; c < nx; c++) {
       const x = extent.minX + (c + 0.5) * cellSize
-      while (west < crossings.length && crossings[west]! < x) west++
-      centreIsLand[r * nx + c] = west % 2
+      while (west < crossings.length && crossings[west]!.x < x)
+        winding += crossings[west++]!.winding
+      centreWinding[r * nx + c] = winding
     }
   }
 
@@ -117,16 +126,18 @@ export function indexLand(rings: Float64Array[], extent: UtmBox, cellSize: numbe
       if (c < 0 || c >= nx || r < 0 || r >= ny) return false
       const cx = extent.minX + (c + 0.5) * cellSize
       const cy = extent.minY + (r + 0.5) * cellSize
-      let land = centreIsLand[r * nx + c] === 1
+      let winding = centreWinding[r * nx + c]!
       for (let k = cellCounts[r * nx + c]!; k < cellCounts[r * nx + c + 1]!; k++) {
         const e = cellEdges[k]!
         const ax = edges[e * 4]!
         const ay = edges[e * 4 + 1]!
         const bx = edges[e * 4 + 2]!
         const by = edges[e * 4 + 3]!
-        if (crosses(ax, ay, bx, by, cx, cy, x, y)) land = !land
+        // Crossing an edge from its left to its right steps east past it, as the ray counts it.
+        if (crosses(ax, ay, bx, by, cx, cy, x, y))
+          winding += leftOf(ax, ay, bx, by, cx, cy) ? 1 : -1
       }
-      return land
+      return winding !== 0
     },
   }
 }
@@ -142,10 +153,13 @@ function crosses(
   px: number,
   py: number,
 ): boolean {
-  const side = (ux: number, uy: number, vx: number, vy: number, wx: number, wy: number) =>
-    (vx - ux) * (wy - uy) - (vy - uy) * (wx - ux) > 0
   return (
-    side(ax, ay, bx, by, cx, cy) !== side(ax, ay, bx, by, px, py) &&
-    side(cx, cy, px, py, ax, ay) !== side(cx, cy, px, py, bx, by)
+    leftOf(ax, ay, bx, by, cx, cy) !== leftOf(ax, ay, bx, by, px, py) &&
+    leftOf(cx, cy, px, py, ax, ay) !== leftOf(cx, cy, px, py, bx, by)
   )
+}
+
+/** Whether w lies to the left of the line from u to v. */
+function leftOf(ux: number, uy: number, vx: number, vy: number, wx: number, wy: number): boolean {
+  return (vx - ux) * (wy - uy) - (vy - uy) * (wx - ux) > 0
 }
