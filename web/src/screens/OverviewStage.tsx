@@ -13,6 +13,7 @@ import { OVERVIEW_LOOK } from '../terrain/terrain.ts'
 import { useCloseUp } from '../terrain/useCloseUp.ts'
 import { useOverviewFile } from '../terrain/useOverviewFile.ts'
 import { useTerrain } from '../terrain/useTerrain.ts'
+import { VesselSearch } from '../search/VesselSearch.tsx'
 import { useReducedMotion } from '../view/useReducedMotion.ts'
 import { usePhoneViewport } from '../view/usePhoneViewport.ts'
 import { useView } from '../view/useView.ts'
@@ -35,9 +36,9 @@ const Scene = dynamic(() => import('../scene/Scene.tsx').then((m) => m.Scene), {
  * it downloads, the Vessels streamed from the worker and the Feed Notice when they may not be current, the Strait markers and picker, and the Close-up panel with its Back button. `data-view` names the view
  * state and `data-picked` the picked Vessel's MMSI, for the journeys in `e2e/`.
  *
- * Clicking a Vessel goes through `pickVessel` (usePickVessel), the one pick path a search result
- * takes too; the picked Vessel's Card shows until it is closed, by its button or Esc. On a phone
- * the Card is a bottom sheet.
+ * Clicking a Vessel and choosing a search result (VesselSearch, under the Strait picker) both go
+ * through `pickVessel` (usePickVessel), the one pick path; the picked Vessel's Card shows until it is closed, by its button or Esc. On a
+ * phone the Card is a bottom sheet.
  */
 export function OverviewStage() {
   const terrain = useTerrain(useOverviewFile(), OVERVIEW_LOOK)
@@ -90,6 +91,7 @@ export function OverviewStage() {
       <FeedNotice className={styles.notice} notice={notice} />
       <div className={styles.controls}>
         <StraitPicker className={styles.picker} strait={entering} onPick={pick} />
+        <VesselSearch className={styles.picker} store={feed.store} onPick={pickVessel} />
         {entering ? (
           <CloseUpPanel
             strait={entering}
