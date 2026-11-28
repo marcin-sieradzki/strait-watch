@@ -4,10 +4,11 @@ import type { RefObject } from 'react'
 import styles from './StraitMarkers.module.css'
 
 /**
- * A marker on each Strait in the Overview, so visitors see where there is more to fly into: a
- * solid Perron Button, so it reads over the map, that flies into its Close-up. The scene moves
- * each one over its Strait every frame through `markersRef`, so React never re-renders them as the
- * camera moves.
+ * A marker on each Strait in the Overview, so visitors see where there is more to fly into: design
+ * B's dark marker, an outline Perron Button (a light edge and light words) on a dark plate of
+ * Perron's overlay surface, so it reads over the map without glaring, that flies into its
+ * Close-up. The scene moves each plate over its Strait every frame through `markersRef`, so React
+ * never re-renders them as the camera moves.
  */
 export function StraitMarkers({
   className,
@@ -21,13 +22,9 @@ export function StraitMarkers({
   return (
     <div className={`${styles.layer} ${className ?? ''}`}>
       {STRAITS.map(({ id, name }) => (
-        <Button
+        <span
           key={id}
           className={styles.marker}
-          variant="solid"
-          size="small"
-          aria-label={`Fly into ${name}`}
-          onClick={() => onPick(id)}
           ref={(element) => {
             if (!element) return
             markersRef.current.set(id, element)
@@ -36,8 +33,15 @@ export function StraitMarkers({
             }
           }}
         >
-          {name}
-        </Button>
+          <Button
+            variant="outline"
+            size="small"
+            aria-label={`Fly into ${name}`}
+            onClick={() => onPick(id)}
+          >
+            {name}
+          </Button>
+        </span>
       ))}
     </div>
   )

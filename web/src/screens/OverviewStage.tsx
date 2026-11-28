@@ -23,6 +23,7 @@ import { FeedNotice } from './FeedNotice.tsx'
 import styles from './OverviewStage.module.css'
 import { StraitMarkers } from './StraitMarkers.tsx'
 import { StraitButtons } from './StraitButtons.tsx'
+import { VesselCount } from './VesselCount.tsx'
 
 const VEIL_STYLE = { background: SEA }
 
@@ -32,7 +33,7 @@ const Scene = dynamic(() => import('../scene/Scene.tsx').then((m) => m.Scene), {
 
 /**
  * The scene with the Overview's flat land (the sea alone until it has loaded, or if it can't) and
- * the fine land of the Close-up being entered, shown or left, the Vessels streamed from the worker and the Feed Notice when they may not be current, the place names, the Strait markers, the top bar with the Strait buttons and search, and the Close-up panel with its Back button. `data-view` names the view
+ * the fine land of the Close-up being entered, shown or left, the Vessels streamed from the worker and the Feed Notice when they may not be current, the place names, the Strait markers, the top bar with the Vessel count, the Strait buttons and search, and the Close-up panel with its Back button. `data-view` names the view
  * state and `data-picked` the picked Vessel's MMSI, for the journeys in `e2e/`.
  *
  * Clicking a Vessel and choosing a search result (VesselSearch, in the top bar) both go
@@ -91,6 +92,7 @@ export function OverviewStage() {
           <h1 className={styles.title}>
             <Text variant="heading-sm">Strait Watch</Text>
           </h1>
+          <VesselCount className={styles.count} store={feed.store} />
           <StraitButtons
             className={styles.straits}
             view={view}

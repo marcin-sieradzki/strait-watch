@@ -1,6 +1,12 @@
-import { SCENE_ORIGIN, decodeLandShape, encodeLandShape, type LandShape } from '@strait-watch/ais'
+import {
+  SCENE_ORIGIN,
+  WATCH_AREA,
+  decodeLandShape,
+  encodeLandShape,
+  type LandShape,
+} from '@strait-watch/ais'
 import { describe, expect, it } from 'vitest'
-import { closeUpLandUrl, coastGlow, landPositions, loadLand } from './land.ts'
+import { closeUpLandUrl, coastGlow, landPositions, loadLand, overviewEdgeFade } from './land.ts'
 
 const EXTENT = {
   minX: SCENE_ORIGIN.x,
@@ -96,5 +102,28 @@ describe('the coast glow', () => {
     const corner = file([0, 0, 4_000, 0, 0, 4_000], [0, 1, 2])
     const glow = await glowOf(corner, 100)
     expect(glow.strength).toHaveLength(6)
+  })
+})
+
+describe('the Overview land’s edge fade', () => {
+  const grown = (by: number) => {
+    const { minX, minY, maxX, maxY } = WATCH_AREA.utm
+    return { minX: minX - by, minY: minY - by, maxX: maxX + by, maxY: maxY + by }
+  }
+
+  it('fades a file reaching 150 km past the Watch Area out across most of that margin', () => {
+    const fade = overviewEdgeFade(grown(150_000))
+    expect(fade).toBeGreaterThanOrEqual(120_000)
+    // The land stays whole up to the Watch Area itself.
+    expect(fade).toBeLessThanOrEqual(150_000)
+  })
+
+  it('goes by the narrowest side of the margin', () => {
+    const extent = { ...grown(150_000), maxY: WATCH_AREA.utm.maxY + 60_000 }
+    expect(overviewEdgeFade(extent)).toBeLessThanOrEqual(60_000)
+  })
+
+  it('keeps a short fade for a file no larger than the Watch Area', () => {
+    expect(overviewEdgeFade(WATCH_AREA.utm)).toBe(22_000)
   })
 })

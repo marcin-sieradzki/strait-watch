@@ -2,6 +2,7 @@ import { SCENE_ORIGIN } from '@strait-watch/ais'
 import { Matrix4, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
 import { INSTANCE_OPACITY } from './instance-opacity.ts'
+import { PICKED_MIN_PIXELS } from './glyph-placement.ts'
 import { createShadowMesh } from './shadow-mesh.ts'
 import { drawnVessel } from './testing/vessel.ts'
 import { testView } from './testing/view.ts'
@@ -47,6 +48,28 @@ describe('Shadow mesh', () => {
     const opacity = shadows.mesh.geometry.getAttribute(INSTANCE_OPACITY)
     expect(opacity.getX(0)).toBeCloseTo(0.35)
     expect(opacity.getX(1)).toBe(1)
+    shadows.dispose()
+  })
+
+  it('follows the picked Vessel’s enlarged glyph, at least PICKED_MIN_PIXELS long', () => {
+    const shadows = createShadowMesh()
+    // 50 km up, 31.17 m a pixel: a 106 m ferry is about 3.4 px at true length.
+    const metresPerPixel = 31.166
+    shadows.draw(
+      [
+        drawnVessel(219622000, { vesselClass: 'passenger', heading: 0, length: 106 }),
+        drawnVessel(219000002, { vesselClass: 'passenger', heading: 0, length: 106 }),
+      ],
+      { ...testView(50_000, 0), picked: 219622000 },
+    )
+    const matrix = new Matrix4()
+    const length = (index: number) => {
+      shadows.mesh.getMatrixAt(index, matrix)
+      return new Vector3().setFromMatrixScale(matrix).z
+    }
+    // The shadow runs 1.15 times its glyph's length (shadow.ts).
+    expect(length(0) / 1.15 / metresPerPixel).toBeCloseTo(PICKED_MIN_PIXELS, 1)
+    expect(length(1) / 1.15).toBeCloseTo(106, 3)
     shadows.dispose()
   })
 })

@@ -54,6 +54,14 @@ describe('the Close-up camera', () => {
     return camera
   }
 
+  it('pitches about 58° off straight down, as design B2, looking north', () => {
+    for (const strait of STRAITS) {
+      const pose = closeUpPose(strait, 16 / 9)
+      expect((pose.polar * 180) / Math.PI).toBeCloseTo(58, 0)
+      expect(pose.azimuth).toBe(0)
+    }
+  })
+
   it('looks at the Strait’s centre on the sea', () => {
     const pose = closeUpPose(oresund, 16 / 9)
     const centre = toScene(oresund.centre.x, oresund.centre.y)

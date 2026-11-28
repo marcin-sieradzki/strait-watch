@@ -1,13 +1,37 @@
 import {
   SCENE_ORIGIN,
+  WATCH_AREA,
   closeUpFileName,
   decodeLandShape,
   type LandShape,
   type StraitId,
+  type UtmBox,
 } from '@strait-watch/ais'
 
 /** The Overview's Land Shape file, as the bake writes it (`bake/src/land-files.ts`). */
 export const OVERVIEW_LAND_URL = '/land/overview.bin'
+
+/** The shortest fade the Overview's land gets towards its file's edge, as in the prototype. */
+const MIN_OVERVIEW_EDGE_FADE = 22_000
+/** The share of the margin past the Watch Area the Overview's land fades out over. */
+const OVERVIEW_FADE_SHARE = 0.9
+
+/**
+ * How many metres the Overview's land fades out over towards the edge of its file (`extent`): most
+ * of the margin the bake leaves past the Watch Area, so the land stays whole over the Watch Area
+ * and melts into the sea well before the file's straight cut. Never under 22 km, for a file that
+ * reaches no further than the Watch Area.
+ */
+export function overviewEdgeFade(extent: UtmBox): number {
+  const area = WATCH_AREA.utm
+  const margin = Math.min(
+    area.minX - extent.minX,
+    area.minY - extent.minY,
+    extent.maxX - area.maxX,
+    extent.maxY - area.maxY,
+  )
+  return Math.max(MIN_OVERVIEW_EDGE_FADE, margin * OVERVIEW_FADE_SHARE)
+}
 
 /** A Strait's Close-up Land Shape file, as the bake names it. */
 export function closeUpLandUrl(strait: StraitId): string {

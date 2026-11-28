@@ -17,6 +17,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import type { VesselStore } from '../feed/vessel-store.ts'
 import { LandLayer, SEA_ORDER } from '../land/LandLayer.tsx'
 import { CloseUpFade } from '../land/fade.ts'
+import { overviewEdgeFade } from '../land/land.ts'
 import { PlaceLabelPlacer } from '../places/PlaceLabelPlacer.tsx'
 import { drawnAt } from '../picking/vessel-at.ts'
 import { VesselPicking, type VesselHover } from '../picking/VesselPicking.tsx'
@@ -28,7 +29,7 @@ import {
   type ViewState,
 } from '../view/view.ts'
 import { PickedHighlight } from '../vessels/PickedHighlight.tsx'
-import { OVERVIEW_MIN_PIXELS } from '../vessels/vessel-meshes.ts'
+import { CLOSE_UP_MIN_PIXELS, OVERVIEW_MIN_PIXELS } from '../vessels/vessel-meshes.ts'
 import { VesselLayer } from '../vessels/VesselLayer.tsx'
 import {
   closeUpPose,
@@ -51,18 +52,14 @@ const SEA_CENTRE = seaLevelPoint(centre.x, centre.y).toArray()
 /** The sea reaches far past the Watch Area, so its edge is lost in the fog from any allowed view. */
 const SEA_SIZE: [number, number] = [(maxX - minX) * 20, (maxY - minY) * 20]
 
-/** The Overview's land fades out over its last 22 km, as in the prototype; a Close-up's over 2 km. */
-const OVERVIEW_EDGE_FADE = 22_000
 /** The Overview's coast glow: 1.5 km out to sea, a few pixels from the Overview's distance. */
 const OVERVIEW_GLOW_WIDTH = 1_500
 const OVERVIEW_GLOW_OPACITY = 0.35
+/** A Close-up's land fades out over its last 2 km; the Overview's over its margin (land.ts). */
 const CLOSE_UP_EDGE_FADE = 2_000
 /** A Close-up's glow: 120 m, a few pixels from its framing distance; brighter on its finer coast. */
 const CLOSE_UP_GLOW_WIDTH = 120
 const CLOSE_UP_GLOW_OPACITY = 0.45
-/** In a Close-up Vessels draw at true length (or their class's default), however small on screen,
- * all but the picked one (PICKED_MIN_PIXELS). */
-const CLOSE_UP_MIN_PIXELS = 0
 
 export type SceneProps = {
   className?: string
@@ -138,7 +135,7 @@ export function Scene({
       {land ? (
         <LandLayer
           land={land}
-          edgeFade={OVERVIEW_EDGE_FADE}
+          edgeFade={overviewEdgeFade(land.header.extent)}
           glowWidth={OVERVIEW_GLOW_WIDTH}
           glowOpacity={OVERVIEW_GLOW_OPACITY}
         />

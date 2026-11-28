@@ -5,11 +5,15 @@
   pointer-events: none;
 }
 
-/* Placed by the scene each frame; hidden until it has been. */
+/* Placed by the scene each frame; hidden until it has been. The dark plate under the outline
+   Button: Perron's overlay surface, which the Button's own hover and pressed layers lie over. */
 .marker {
   position: absolute;
   top: 0;
   left: 0;
+  display: inline-flex;
+  border-radius: var(--perron-radius-md);
+  background-color: var(--perron-color-surface-overlay);
   visibility: hidden;
   pointer-events: auto;
 }

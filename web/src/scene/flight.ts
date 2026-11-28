@@ -28,8 +28,9 @@ export type Flight = {
   reduced: boolean
 }
 
-/** The prototype's close shot: low over the water, looking across. */
-const CLOSE_UP_POLAR = 1.12
+/** Design B2's close shot: pitched 58° off straight down, a little steeper than the prototype's
+ * low 64°, so the Strait reads as a map that recedes north. */
+const CLOSE_UP_POLAR = (58 * Math.PI) / 180
 /**
  * The share of a Close-up's extent, around its centre, that its framing fits on screen: the strait
  * and both shores, with the extent's own edges off to the sides.
@@ -71,8 +72,8 @@ export function overviewPose(aspect: number): CameraPose {
 }
 
 /**
- * A Strait's Close-up pose for a viewport of this aspect: low over its centre on the sea, looking
- * north, from the closest spot that has the middle of its extent on screen
+ * A Strait's Close-up pose for a viewport of this aspect: over its centre on the sea, pitched 58°
+ * off straight down, looking north, from the closest spot that has the middle of its extent on screen
  * (`CLOSE_UP_FRAMED_SHARE`), so the strait and both its shores fill the view while the extent's
  * edges stay off to the sides.
  */

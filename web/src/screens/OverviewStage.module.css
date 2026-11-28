@@ -52,6 +52,10 @@
   white-space: nowrap;
 }
 
+.count {
+  white-space: nowrap;
+}
+
 .straits {
   margin-inline-start: auto;
 }

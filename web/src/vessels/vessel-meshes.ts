@@ -10,7 +10,7 @@ import {
 import type { DrawnVessel } from './drawn-vessels.ts'
 import { VESSEL_CAPACITY, placeGlyph, type VesselView } from './glyph-placement.ts'
 import { glyphYaw } from './glyph-pose.ts'
-import { GLYPH_COLOUR, glyphGeometry } from './glyphs.ts'
+import { glyphGeometry } from './glyphs.ts'
 import { withInstanceOpacity } from './instance-opacity.ts'
 
 export const VESSEL_CLASSES: readonly VesselClass[] = ['cargo', 'tanker', 'passenger', 'other']
@@ -18,8 +18,13 @@ export const VESSEL_CLASSES: readonly VesselClass[] = ['cargo', 'tanker', 'passe
 /** The shortest a glyph may look in the Overview, CSS px bow to stern. */
 export const OVERVIEW_MIN_PIXELS = 14
 
-/** The shortest the picked Vessel's glyph may look in any view, CSS px bow to stern. */
-export const PICKED_MIN_PIXELS = 10
+/**
+ * The shortest a glyph may look in a Close-up, CSS px bow to stern: most Vessels there are longer
+ * on screen already, and the smallest are enlarged to stay visible (spec #24 allows it).
+ */
+export const CLOSE_UP_MIN_PIXELS = 20
+
+export { PICKED_MIN_PIXELS } from './glyph-placement.ts'
 
 /** What each mesh's `userData` carries: the MMSI drawn at each instance index, for picking. */
 export type VesselMeshData = { vesselClass: VesselClass; mmsis: Mmsi[] }
@@ -41,8 +46,8 @@ export function createVesselMeshes(): VesselMeshes {
   const layers = VESSEL_CLASSES.map((vesselClass) => {
     // Transparent only for the per-instance fades (instance-opacity.ts); solid glyphs still write
     // depth, so they hide one another and the wakes behind them in any draw order.
+    // White: the glyph's vertex colours carry its class colour, shaded (glyphs.ts).
     const material = new MeshBasicMaterial({
-      color: GLYPH_COLOUR[vesselClass],
       vertexColors: true,
       depthWrite: true,
     })
@@ -84,11 +89,7 @@ export function createVesselMeshes(): VesselMeshes {
         data.mmsis.length = count
         for (let i = 0; i < count; i++) {
           const vessel = group[i]!
-          const lens =
-            vessel.mmsi === view.picked && view.minPixels < PICKED_MIN_PIXELS
-              ? { ...view, minPixels: PICKED_MIN_PIXELS }
-              : view
-          placeGlyph(vessel, lens, position, scale)
+          placeGlyph(vessel, view, position, scale)
           rotation.setFromAxisAngle(up, glyphYaw(vessel) ?? 0)
           mesh.setMatrixAt(i, matrix.compose(position, rotation, scale))
           data.mmsis[i] = vessel.mmsi

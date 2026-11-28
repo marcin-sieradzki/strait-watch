@@ -48,4 +48,15 @@ describe('the Strait markers', () => {
     await user.keyboard('{Enter}')
     expect(onPick).toHaveBeenCalledExactlyOnceWith('storebaelt')
   })
+
+  it('are design B’s dark markers: an outline Perron Button, light words on a dark plate', () => {
+    const { markersRef } = renderMarkers()
+    place(markersRef)
+    for (const button of screen.getAllByRole('button')) {
+      expect(button.getAttribute('data-variant')).toBe('outline')
+      expect(markersRef.current.has('oresund')).toBe(true)
+      // The plate the scene places holds the button.
+      expect([...markersRef.current.values()].some((plate) => plate.contains(button))).toBe(true)
+    }
+  })
 })
