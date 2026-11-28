@@ -4,9 +4,9 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "tsx src/main.ts",
+    "dev": "tsx --env-file-if-exists=.env src/main.ts",
     "build": "esbuild src/main.ts --bundle --platform=node --target=node22 --format=esm --outfile=dist/main.mjs --external:bufferutil --external:utf-8-validate \"--banner:js=import{createRequire}from'node:module';const require=createRequire(import.meta.url);\"",
-    "record": "tsx src/record-main.ts",
+    "record": "tsx --env-file-if-exists=.env src/record-main.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

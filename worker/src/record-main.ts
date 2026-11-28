@@ -1,7 +1,8 @@
 /**
  * Records a Capture from the live aisstream feed (it needs the key, so it runs on Marcin's
- * computer, never in tests or CI: ADR 0009):
- *   AISSTREAM_API_KEY=... npm run record --workspace worker -- --minutes 10 --out src/fixtures/watch-area.ndjson
+ * computer, never in tests or CI: ADR 0009). With `AISSTREAM_API_KEY=<key>` in worker/.env, from the
+ * repo root:
+ *   npm run record --workspace worker -- --minutes 10 --out src/fixtures/watch-area.ndjson
  * --minutes  how long to record (default 10)
  * --out      the Capture file, relative to worker/ (default src/fixtures/watch-area.ndjson)
  */
