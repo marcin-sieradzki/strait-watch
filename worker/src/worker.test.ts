@@ -16,9 +16,16 @@ afterEach(async () => {
   running = undefined
 })
 
-async function startWorker({ speed = 1 } = {}) {
+async function startWorker({
+  speed = 1,
+  maxClients,
+}: { speed?: number; maxClients?: number } = {}) {
   const clock = manualClock(START)
-  const worker = createWorker({ source: captureSource(HANDFUL, { speed, clock }), clock })
+  const worker = createWorker({
+    source: captureSource(HANDFUL, { speed, clock }),
+    clock,
+    maxClients,
+  })
   running = worker
   await new Promise<void>((resolve) => worker.server.listen(0, '127.0.0.1', resolve))
   const { port } = worker.server.address() as AddressInfo
@@ -273,6 +280,34 @@ async function waitFor(check: () => Promise<boolean>) {
   }
   throw new Error('condition never held')
 }
+
+describe('the connection cap', () => {
+  it('answers 503 to a browser over the cap, and lets one in again once another leaves', async () => {
+    const { url, healthUrl } = await startWorker({ maxClients: 2 })
+    const origin = 'http://localhost:3000'
+    const first = await openStream(url, { Origin: origin })
+    const second = await openStream(url, { Origin: origin })
+    await first.next()
+    await second.next()
+
+    const busy = await fetch(url, { headers: { Origin: origin } })
+    expect(busy.status).toBe(503)
+    // CORS headers, so the web app can read the answer and show "busy".
+    expect(busy.headers.get('access-control-allow-origin')).toBe(origin)
+    expect(busy.headers.get('content-type') ?? '').not.toMatch(/event-stream/)
+    // /health is not capped.
+    expect((await fetch(healthUrl)).status).toBe(200)
+
+    first.close()
+    await waitFor(
+      async () => ((await (await fetch(healthUrl)).json()) as HealthReport).clients === 1,
+    )
+    const third = await openStream(url, { Origin: origin })
+    expect(third.status).toBe(200)
+    second.close()
+    third.close()
+  })
+})
 
 describe('origins', () => {
   it.each([

@@ -16,16 +16,22 @@ export type Worker = {
   stop(): Promise<void>
 }
 
+/** How many browsers may hold an SSE stream at once by default; the next one gets a 503. */
+export const DEFAULT_MAX_CLIENTS = 500
+
 /** The worker: a Feed Source into the Vessel Registry, broadcast over SSE from plain node:http. */
 export function createWorker({
   source,
   clock = systemClock,
   allowOrigin = originPolicyFromEnv({}),
+  maxClients = DEFAULT_MAX_CLIENTS,
 }: {
   source: FeedSource
   clock?: Clock
   /** Which browser origins may connect; the defaults when left out. */
   allowOrigin?: OriginPolicy
+  /** The connection cap: past this many browsers, `/events` answers 503 (busy). */
+  maxClients?: number
 }): Worker {
   const registry = createVesselRegistry({ clock })
   const broadcaster = createBroadcaster({ registry, clock })
@@ -35,7 +41,13 @@ export function createWorker({
     string,
     (req: IncomingMessage, res: ServerResponse, cors: Record<string, string>) => void
   > = {
-    '/events': (_req, res, cors) => broadcaster.connect(res, cors),
+    '/events': (_req, res, cors) => {
+      if (broadcaster.clientCount() >= maxClients) {
+        res.writeHead(503, { 'Retry-After': '30', ...cors }).end()
+        return
+      }
+      broadcaster.connect(res, cors)
+    },
     '/health': (_req, res, cors) => {
       const health: HealthReport = {
         lastMessageAgeMs: lastMessageAt === null ? null : clock.now() - lastMessageAt,
