@@ -1,6 +1,11 @@
 import { Segment, SegmentedControl, Select } from '@mylder/perron'
 import type { ViewEvent, ViewState } from '../view/view.ts'
-import { pressedStraitButton, STRAIT_BUTTONS, straitButtonEvent } from './strait-buttons.ts'
+import {
+  isStraitButton,
+  pressedStraitButton,
+  STRAIT_BUTTONS,
+  straitButtonEvent,
+} from './strait-buttons.ts'
 
 /**
  * The top bar's Strait buttons: Overview and every Strait, the current one pressed (Perron's
@@ -19,9 +24,9 @@ export function StraitButtons({
   onViewEvent: (event: ViewEvent) => void
 }) {
   const pressed = pressedStraitButton(view)
+  // Perron reports a plain string: only a Strait button's value sends anything.
   const send = (value: string | null) => {
-    const event = value === null ? null : straitButtonEvent(value)
-    if (event) onViewEvent(event)
+    if (value !== null && isStraitButton(value)) onViewEvent(straitButtonEvent(value))
   }
 
   if (phone)

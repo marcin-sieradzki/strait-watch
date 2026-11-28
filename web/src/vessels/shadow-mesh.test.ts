@@ -22,9 +22,10 @@ describe('Shadow mesh', () => {
     const matrix = new Matrix4()
     shadows.mesh.getMatrixAt(0, matrix)
     const centre = new Vector3(0, 0, 0).applyMatrix4(matrix)
-    // A fifth of 100 m to the south-east: about 14 m east and 14 m south (+z).
-    expect(centre.x).toBeCloseTo(2_000 + 20 / Math.SQRT2)
-    expect(centre.z).toBeCloseTo(20 / Math.SQRT2)
+    // Off the glyph to the south-east (+x, +z); how far is shadow.test.ts's to say.
+    expect(centre.x).toBeGreaterThan(2_000)
+    expect(centre.z).toBeGreaterThan(0)
+    expect(centre.x - 2_000).toBeCloseTo(centre.z)
     expect(centre.y).toBeGreaterThanOrEqual(0)
     expect(centre.y).toBeLessThan(1)
     // The shadow's long axis (model z) turns with the hull: heading east, it runs along x.

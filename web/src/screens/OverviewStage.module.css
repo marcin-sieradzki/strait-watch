@@ -9,9 +9,11 @@
   touch-action: none;
 }
 
-/* What a reduced-motion flight fades the screen to: the sea (scene/colours.ts). The scene sets its opacity. */
+/* What a reduced-motion flight fades the screen to: the sea, Perron's map water (the scene's SEA in
+   scene/colours.ts mirrors it). The scene sets its opacity. */
 .veil {
   position: absolute;
+  background: var(--perron-color-map-water);
   inset: 0;
   opacity: 0;
   pointer-events: none;
@@ -60,6 +62,7 @@
   margin-inline-start: auto;
 }
 
+/* 18rem: Perron has no size token near a search field's width. */
 .search {
   inline-size: min(18rem, 100%);
 }

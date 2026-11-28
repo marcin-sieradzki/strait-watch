@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pressedStraitButton, straitButtonEvent } from './strait-buttons.ts'
+import { isStraitButton, pressedStraitButton, straitButtonEvent } from './strait-buttons.ts'
 
 describe('the pressed Strait button', () => {
   it('is Overview in the Overview, with or without a picked Vessel', () => {
@@ -30,8 +30,15 @@ describe('pressing a Strait button', () => {
   it('sends pickStrait for a Strait', () => {
     expect(straitButtonEvent('oresund')).toEqual({ type: 'pickStrait', strait: 'oresund' })
   })
+})
 
-  it('sends nothing for a value that names no button', () => {
-    expect(straitButtonEvent('atlantis')).toBeNull()
+describe('a value Perron reports', () => {
+  it('names a Strait button when it is Overview or a Strait in the registry', () => {
+    expect(isStraitButton('overview')).toBe(true)
+    expect(isStraitButton('skagen')).toBe(true)
+  })
+
+  it('names no button otherwise', () => {
+    expect(isStraitButton('atlantis')).toBe(false)
   })
 })

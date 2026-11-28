@@ -6,11 +6,11 @@ import { CloseUpPanel } from './CloseUpPanel.tsx'
 
 afterEach(cleanup)
 
-function renderPanel() {
+function renderPanel(failed = false) {
   const onBack = vi.fn<() => void>()
   render(
     <PerronProvider locale="en">
-      <CloseUpPanel strait="oresund" onBack={onBack} />
+      <CloseUpPanel strait="oresund" failed={failed} onBack={onBack} />
     </PerronProvider>,
   )
   return { onBack }
@@ -24,10 +24,11 @@ describe('the Close-up panel', () => {
     expect(onBack).toHaveBeenCalledOnce()
   })
 
-  it('shows no loading state: the Close-up’s land fades in over the Overview’s once it arrives', () => {
-    renderPanel()
-    expect(screen.queryByRole('progressbar')).toBeNull()
-    expect(screen.queryByRole('alert')).toBeNull()
+  it('says when the Close-up did not load, and still lets the visitor go Back', () => {
+    const { onBack } = renderPanel(true)
+    expect(screen.getByText('The Øresund close-up didn’t load')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the Overview' }))
+    expect(onBack).toHaveBeenCalledOnce()
   })
 
   it('is labelled for screen readers, and its Back button is reached with Tab and used with Enter', async () => {

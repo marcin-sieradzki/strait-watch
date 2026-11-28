@@ -15,7 +15,7 @@ import { Fog, Vector3 } from 'three'
 import type { InstancedMesh, PerspectiveCamera } from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import type { VesselStore } from '../feed/vessel-store.ts'
-import { LandLayer, SEA_ORDER } from '../land/LandLayer.tsx'
+import { LandLayer } from '../land/LandLayer.tsx'
 import { CloseUpFade } from '../land/fade.ts'
 import { overviewEdgeFade } from '../land/land.ts'
 import { PlaceLabelPlacer } from '../places/PlaceLabelPlacer.tsx'
@@ -44,6 +44,7 @@ import { followAim, followShift } from './follow.ts'
 import { limitCloseUpOrbit, limitOrbit, stepOrbit } from './orbit.ts'
 import { overviewCamera, placeCamera } from './overview-camera.ts'
 import { SEA } from './colours.ts'
+import { RENDER_ORDER } from './render-order.ts'
 import { seaLevelPoint } from './space.ts'
 
 const { minX, minY, maxX, maxY } = WATCH_AREA.utm
@@ -128,7 +129,7 @@ export function Scene({
       />
       <StraitMarkers markersRef={markersRef} />
       <PlaceLabelPlacer labelsRef={placesRef} />
-      <mesh position={SEA_CENTRE} rotation-x={-Math.PI / 2} renderOrder={SEA_ORDER}>
+      <mesh position={SEA_CENTRE} rotation-x={-Math.PI / 2} renderOrder={RENDER_ORDER.sea}>
         <planeGeometry args={SEA_SIZE} />
         <meshBasicMaterial color={SEA} depthTest={false} depthWrite={false} />
       </mesh>

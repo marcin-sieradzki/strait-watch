@@ -1,12 +1,13 @@
 import {
-  SCENE_ORIGIN,
   WATCH_AREA,
   closeUpFileName,
   decodeLandShape,
   type LandShape,
   type StraitId,
   type UtmBox,
+  toScene,
 } from '@strait-watch/ais'
+import { writeSeaLevel } from '../scene/space.ts'
 
 /** The Overview's Land Shape file, as the bake writes it (`bake/src/land-files.ts`). */
 export const OVERVIEW_LAND_URL = '/land/overview.bin'
@@ -62,12 +63,10 @@ export async function loadLand(
  */
 export function landPositions(land: LandShape): Float32Array {
   const { positions: p, header } = land
-  const dx = header.origin.x - SCENE_ORIGIN.x
-  const dy = header.origin.y - SCENE_ORIGIN.y
+  const shift = toScene(header.origin.x, header.origin.y)
   const out = new Float32Array((p.length / 2) * 3)
   for (let i = 0; i < p.length / 2; i++) {
-    out[i * 3] = p[i * 2]! + dx
-    out[i * 3 + 2] = -(p[i * 2 + 1]! + dy)
+    writeSeaLevel(out, i * 3, p[i * 2]! + shift.x, p[i * 2 + 1]! + shift.y)
   }
   return out
 }
@@ -88,8 +87,7 @@ export type CoastGlow = {
  */
 export function coastGlow(land: LandShape, width: number): CoastGlow {
   const { positions: p, triangles, header } = land
-  const dx = header.origin.x - SCENE_ORIGIN.x
-  const dy = header.origin.y - SCENE_ORIGIN.y
+  const shift = toScene(header.origin.x, header.origin.y)
   // Each edge by its two vertices, lower index first: how many triangles use it, and the vertex
   // opposite it in the last one that did (the side the land lies on).
   const uses = new Map<number, { count: number; a: number; b: number; opposite: number }>()
@@ -125,7 +123,7 @@ export function coastGlow(land: LandShape, width: number): CoastGlow {
     }
     const ox = nx * width
     const oy = ny * width
-    // East, north to scene x, y (up), z (south).
+    // East and north from the file's origin.
     const corners: [number, number, number][] = [
       [ax, ay, 1],
       [bx, by, 1],
@@ -135,7 +133,7 @@ export function coastGlow(land: LandShape, width: number): CoastGlow {
       [ax + ox, ay + oy, 0],
     ]
     for (const [x, y, s] of corners) {
-      positions.push(x + dx, 0, -(y + dy))
+      writeSeaLevel(positions, positions.length, x + shift.x, y + shift.y)
       strength.push(s)
     }
   }

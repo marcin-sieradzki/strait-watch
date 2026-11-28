@@ -7,7 +7,7 @@ import type { LandFileSpec } from './bake.ts'
  * Overview's land out over most of this margin) and never shows as a hard edge. The Watch Area
  * itself, which governs the Vessels and the camera, stays as it is.
  */
-export const OVERVIEW_MARGIN = 150_000
+const OVERVIEW_MARGIN = 150_000
 
 const { minX, minY, maxX, maxY } = WATCH_AREA.utm
 

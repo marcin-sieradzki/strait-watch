@@ -15,5 +15,5 @@
   white-space: nowrap;
   pointer-events: none;
   user-select: none;
-  text-shadow: 0 0 4px var(--perron-color-map-water);
+  text-shadow: 0 0 var(--perron-space-100) var(--perron-color-map-water);
 }

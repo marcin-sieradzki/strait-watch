@@ -1,5 +1,5 @@
 import { PerronProvider } from '@mylder/perron'
-import type { StraitId } from '@strait-watch/ais'
+import { STRAITS, type StraitId } from '@strait-watch/ais'
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -49,14 +49,12 @@ describe('the Strait markers', () => {
     expect(onPick).toHaveBeenCalledExactlyOnceWith('storebaelt')
   })
 
-  it('are design B’s dark markers: an outline Perron Button, light words on a dark plate', () => {
+  it('each sit on the plate the scene moves over their own Strait', () => {
     const { markersRef } = renderMarkers()
     place(markersRef)
-    for (const button of screen.getAllByRole('button')) {
-      expect(button.getAttribute('data-variant')).toBe('outline')
-      expect(markersRef.current.has('oresund')).toBe(true)
-      // The plate the scene places holds the button.
-      expect([...markersRef.current.values()].some((plate) => plate.contains(button))).toBe(true)
+    for (const { id, name } of STRAITS) {
+      const button = screen.getByRole('button', { name: `Fly into ${name}` })
+      expect(markersRef.current.get(id)?.contains(button)).toBe(true)
     }
   })
 })

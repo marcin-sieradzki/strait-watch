@@ -7,6 +7,7 @@ import { DoubleSide, PerspectiveCamera, Vector3 } from 'three'
 import type { Group, InstancedMesh, MeshBasicMaterial } from 'three'
 import { drawnAt } from '../picking/vessel-at.ts'
 import { FOV } from '../scene/frame.ts'
+import { RENDER_ORDER } from '../scene/render-order.ts'
 import { GLYPH_COLOUR } from './glyphs.ts'
 import { ringRadius } from './picked-highlight.ts'
 
@@ -16,8 +17,6 @@ const RING_LIFT = 0.7
 const RING_ARGS: [number, number, number] = [0.9, 1, 64]
 const HALO_ARGS: [number, number, number] = [0.8, 1.15, 64]
 const HALO_OPACITY = 0.25
-/** Drawn over the land and sea but before the shadows, wakes and glyphs, which lie over it. */
-const RING_ORDER = -2
 
 /**
  * A ring on the water round the picked Vessel's glyph, in its Vessel Class's colour, where the
@@ -56,7 +55,7 @@ export function PickedHighlight({
 
   return (
     <group ref={ring} visible={false}>
-      <mesh rotation-x={-Math.PI / 2} frustumCulled={false} renderOrder={RING_ORDER}>
+      <mesh rotation-x={-Math.PI / 2} frustumCulled={false} renderOrder={RENDER_ORDER.ring}>
         <ringGeometry args={HALO_ARGS} />
         <meshBasicMaterial
           ref={haloInk}
@@ -68,7 +67,7 @@ export function PickedHighlight({
           fog={false}
         />
       </mesh>
-      <mesh rotation-x={-Math.PI / 2} frustumCulled={false} renderOrder={RING_ORDER}>
+      <mesh rotation-x={-Math.PI / 2} frustumCulled={false} renderOrder={RENDER_ORDER.ring}>
         <ringGeometry args={RING_ARGS} />
         <meshBasicMaterial
           ref={ringInk}

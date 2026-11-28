@@ -14,6 +14,7 @@ import { VESSEL_CAPACITY, placeGlyph, type VesselView } from './glyph-placement.
 import { glyphYaw } from './glyph-pose.ts'
 import { GLYPH_BEAM } from './glyphs.ts'
 import { withInstanceOpacity } from './instance-opacity.ts'
+import { RENDER_ORDER } from '../scene/render-order.ts'
 import { shadowPose } from './shadow.ts'
 
 /** Metres the shadow floats over the sea plane, under the wakes, with the polygon offset. */
@@ -22,8 +23,6 @@ const SHADOW_LIFT = 0.3
 const SHADOW_ALPHA = 0.5
 /** Segments round the shadow's rim. */
 const SHADOW_SEGMENTS = 20
-/** Drawn before the wakes and glyphs, so they lie over it. */
-const SHADOW_ORDER = -1
 
 /**
  * The shadow layer: one instanced soft oval per Vessel on the water, placed by `shadowPose`
@@ -49,7 +48,7 @@ export function createShadowMesh(): ShadowMesh {
   const mesh = new InstancedMesh(shadowGeometry(), material, VESSEL_CAPACITY)
   mesh.instanceMatrix.setUsage(DynamicDrawUsage)
   mesh.frustumCulled = false
-  mesh.renderOrder = SHADOW_ORDER
+  mesh.renderOrder = RENDER_ORDER.shadow
   mesh.count = 0
   const opacity = withInstanceOpacity(mesh, material)
 

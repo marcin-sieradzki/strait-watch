@@ -12,7 +12,6 @@ import type { VesselHover } from '../picking/VesselPicking.tsx'
 import { OVERVIEW_LAND_URL, closeUpLandUrl } from '../land/land.ts'
 import { useLand } from '../land/useLand.ts'
 import { PlaceLabels } from '../places/PlaceLabels.tsx'
-import { SEA } from '../scene/colours.ts'
 import { VesselSearch } from '../search/VesselSearch.tsx'
 import { useReducedMotion } from '../view/useReducedMotion.ts'
 import { usePhoneViewport } from '../view/usePhoneViewport.ts'
@@ -24,8 +23,6 @@ import styles from './OverviewStage.module.css'
 import { StraitMarkers } from './StraitMarkers.tsx'
 import { StraitButtons } from './StraitButtons.tsx'
 import { VesselCount } from './VesselCount.tsx'
-
-const VEIL_STYLE = { background: SEA }
 
 // Three and the scene are the heavy part of the page: they load after the shell has painted, and
 // never render on the server.
@@ -69,8 +66,8 @@ export function OverviewStage() {
     <div className={styles.stage} data-view={view.kind} data-picked={picked ?? undefined}>
       <Scene
         className={styles.scene}
-        land={land}
-        closeUp={closeUp}
+        land={land.land}
+        closeUp={closeUp.land}
         view={view}
         onViewEvent={dispatch}
         reducedMotion={reducedMotion}
@@ -83,7 +80,7 @@ export function OverviewStage() {
         coverRef={phone ? null : card}
       />
       <VesselHoverName store={feed.store} reporterRef={hoverName} />
-      <div ref={veil} className={styles.veil} style={VEIL_STYLE} aria-hidden />
+      <div ref={veil} className={styles.veil} aria-hidden />
       <PlaceLabels view={view} labelsRef={places} />
       {view.kind === 'overview' ? <StraitMarkers markersRef={markers} onPick={pick} /> : null}
       <FeedNotice className={styles.notice} notice={notice} />
@@ -102,7 +99,11 @@ export function OverviewStage() {
           <VesselSearch className={styles.search} store={feed.store} onPick={pickVessel} />
         </Surface>
         {entering ? (
-          <CloseUpPanel strait={entering} onBack={() => dispatch({ type: 'back' })} />
+          <CloseUpPanel
+            strait={entering}
+            failed={closeUp.failed}
+            onBack={() => dispatch({ type: 'back' })}
+          />
         ) : null}
       </div>
       {picked === null ? null : (

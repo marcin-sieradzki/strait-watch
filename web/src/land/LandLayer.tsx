@@ -4,19 +4,10 @@ import { SCENE_ORIGIN, type LandShape } from '@strait-watch/ais'
 import { useEffect, useMemo } from 'react'
 import { BufferAttribute, BufferGeometry, type IUniform, type Vector4 } from 'three'
 import { COAST_GLOW, LAND, SEA } from '../scene/colours.ts'
+import { RENDER_ORDER } from '../scene/render-order.ts'
 import { glowMaterial, landMaterial } from '../scene/land-material.ts'
 import { sceneBox } from '../scene/space.ts'
 import { coastGlow, landPositions } from './land.ts'
-
-/** The sea, then the land, drawn before everything standing on them. */
-export const SEA_ORDER = -3
-const LAND_ORDER = -2
-/** The glow is see-through: first of those, under the Vessels' shadows (-1) and picked ring (-2). */
-const GLOW_ORDER = -3
-/** A Close-up's land is see-through too: over the Overview's glow, under the ring and shadows. */
-const CLOSE_UP_PATCH_ORDER = -2.9
-const CLOSE_UP_LAND_ORDER = -2.8
-const CLOSE_UP_GLOW_ORDER = -2.7
 
 /**
  * One Land Shape file as a flat mesh on the sea, with a glow `glowWidth` metres wide along its
@@ -52,19 +43,18 @@ export function LandLayer({
     return {
       fill,
       ribbons,
-      fillMaterial: landMaterial({ edge, edgeFade, colour: LAND, sea: SEA, fade }),
+      fillMaterial: landMaterial({ edge, edgeFade, colour: LAND, fade }),
       glowMaterial: glowMaterial({
         edge,
         edgeFade,
         colour: COAST_GLOW,
-        sea: SEA,
         opacity: glowOpacity,
         fade,
       }),
       patch: fade
         ? {
             geometry: rectangle(edge),
-            material: landMaterial({ edge, edgeFade, colour: SEA, sea: SEA, fade }),
+            material: landMaterial({ edge, edgeFade, colour: SEA, fade }),
           }
         : null,
     }
@@ -88,20 +78,20 @@ export function LandLayer({
         <mesh
           geometry={parts.patch.geometry}
           material={parts.patch.material}
-          renderOrder={CLOSE_UP_PATCH_ORDER}
+          renderOrder={RENDER_ORDER.closeUpPatch}
           frustumCulled={false}
         />
       ) : null}
       <mesh
         geometry={parts.fill}
         material={parts.fillMaterial}
-        renderOrder={fade ? CLOSE_UP_LAND_ORDER : LAND_ORDER}
+        renderOrder={fade ? RENDER_ORDER.closeUpLand : RENDER_ORDER.land}
         frustumCulled={false}
       />
       <mesh
         geometry={parts.ribbons}
         material={parts.glowMaterial}
-        renderOrder={fade ? CLOSE_UP_GLOW_ORDER : GLOW_ORDER}
+        renderOrder={fade ? RENDER_ORDER.closeUpGlow : RENDER_ORDER.glow}
         frustumCulled={false}
       />
     </>
