@@ -11,14 +11,14 @@ export type CameraView = {
   far: number
 }
 
-/** The prototype's look: tilted 0.55 rad off straight down, north up the screen. */
-const TILT = 0.55
+/** Design B's look: pitched 55° off straight down, north up the screen, so the flat map recedes. */
+const TILT = (55 * Math.PI) / 180
 /** How much of the screen the Watch Area may fill on its tighter axis. */
 const FILL = 0.94
 
 /**
  * Where the Overview camera stands for a viewport of this aspect (width / height): the closest
- * spot at the prototype's tilt from which the whole Watch Area is on screen.
+ * spot at that pitch from which the whole Watch Area is on screen.
  */
 export function overviewCamera(aspect: number): CameraView {
   const { minX, minY, maxX, maxY } = WATCH_AREA.utm
