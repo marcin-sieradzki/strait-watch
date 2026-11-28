@@ -1,4 +1,4 @@
-import { STRAITS, decodeTerrain, fromUtm, type Strait } from '@strait-watch/ais'
+import { STRAITS, WATCH_AREA, decodeTerrain, fromUtm, type Strait } from '@strait-watch/ais'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -8,14 +8,23 @@ import { TERRAIN_FILES, closeUpFile } from './terrain-files.ts'
 import { writeDemTiles, writeLandPolygons } from './test-sources.ts'
 
 describe('the terrain files', () => {
-  it('bakes the Overview and one Close-up for every Strait in the registry', () => {
+  it('bakes the Overview, the phone Overview and one Close-up for every Strait in the registry', () => {
     expect(TERRAIN_FILES.map((file) => file.name)).toEqual([
       'overview',
+      'overview-phone',
       'closeup-oresund',
       'closeup-storebaelt',
       'closeup-lillebaelt',
       'closeup-skagen',
     ])
+  })
+
+  it('bakes the phone Overview over the whole Watch Area at about a quarter of the points', () => {
+    const phone = TERRAIN_FILES.find(({ name }) => name === 'overview-phone')
+    expect(phone?.extent).toEqual(WATCH_AREA.utm)
+    // Twice the Overview's 690 m spacing each way: a quarter of the grid nodes.
+    expect(phone?.spacing).toBe(1_380)
+    expect(phone?.exaggeration).toBe(12)
   })
 
   it('bakes each Close-up over its Strait’s extent from the registry, at about 21 m', () => {

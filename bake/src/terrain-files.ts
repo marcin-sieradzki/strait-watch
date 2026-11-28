@@ -16,20 +16,24 @@ export function closeUpFile(strait: Strait): TerrainFileSpec {
   }
 }
 
+const OVERVIEW: TerrainFileSpec = {
+  name: 'overview',
+  extent: WATCH_AREA.utm,
+  spacing: 690,
+  demZoom: 9,
+  exaggeration: 12,
+  maxExtra: 1,
+}
+
 /**
  * What `npm run bake` writes into `web/public/terrain`. The Overview covers the Watch Area at the
- * prototype's ~690 m spacing from Terrarium zoom 9, drawn ×12. Then one Close-up per Strait in the
- * registry, so a new Strait needs only its registry entry and a re-bake. The phone Overview joins
- * this list as its own entry.
+ * prototype's ~690 m spacing from Terrarium zoom 9, drawn ×12. The phone Overview covers the same
+ * area at twice the spacing each way, about a quarter of the points, from the same DEM tiles (the
+ * web app picks it: `web/src/terrain/overview-file.ts`). Then one Close-up per Strait in the
+ * registry, so a new Strait needs only its registry entry and a re-bake.
  */
 export const TERRAIN_FILES: TerrainFileSpec[] = [
-  {
-    name: 'overview',
-    extent: WATCH_AREA.utm,
-    spacing: 690,
-    demZoom: 9,
-    exaggeration: 12,
-    maxExtra: 1,
-  },
+  OVERVIEW,
+  { ...OVERVIEW, name: 'overview-phone', spacing: OVERVIEW.spacing * 2 },
   ...STRAITS.map(closeUpFile),
 ]
