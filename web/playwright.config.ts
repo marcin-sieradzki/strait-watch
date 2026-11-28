@@ -7,7 +7,7 @@ const FEED_PORT = 8090
 const CAPTURE = fileURLToPath(new URL('../worker/src/fixtures/watch-area.ndjson', import.meta.url))
 
 // The journeys run on the production build, as a visitor meets it, on Marcin's computer (not in
-// the cloud): they need the baked terrain files in public/terrain and a GPU-backed browser.
+// the cloud): they need the baked land files in public/land and a GPU-backed browser.
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,

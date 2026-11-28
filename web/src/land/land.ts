@@ -1,7 +1,18 @@
-import { SCENE_ORIGIN, decodeLandShape, type LandShape } from '@strait-watch/ais'
+import {
+  SCENE_ORIGIN,
+  closeUpFileName,
+  decodeLandShape,
+  type LandShape,
+  type StraitId,
+} from '@strait-watch/ais'
 
 /** The Overview's Land Shape file, as the bake writes it (`bake/src/land-files.ts`). */
 export const OVERVIEW_LAND_URL = '/land/overview.bin'
+
+/** A Strait's Close-up Land Shape file, as the bake names it. */
+export function closeUpLandUrl(strait: StraitId): string {
+  return `/land/${closeUpFileName(strait)}.bin`
+}
 
 /**
  * Downloads and decodes a Land Shape file. Null when the server has no such file, as before the
