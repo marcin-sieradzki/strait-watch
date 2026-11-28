@@ -9,11 +9,10 @@
   touch-action: none;
 }
 
-/* What a reduced-motion flight fades the screen to: the paper. The scene sets its opacity. */
+/* What a reduced-motion flight fades the screen to: the paper (scene/paper.ts). The scene sets its opacity. */
 .veil {
   position: absolute;
   inset: 0;
-  background: #eceeee;
   opacity: 0;
   pointer-events: none;
 }

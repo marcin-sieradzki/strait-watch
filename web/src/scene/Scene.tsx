@@ -3,7 +3,7 @@
 import { STRAITS, WATCH_AREA, straitById, toScene, type StraitId } from '@strait-watch/ais'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, type RefObject } from 'react'
-import { Fog, Vector3 } from 'three'
+import { Color, Fog, Vector3 } from 'three'
 import type { PerspectiveCamera } from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import type { Terrain } from '../terrain/terrain.ts'
@@ -20,12 +20,12 @@ import {
 } from './flight.ts'
 import { limitCloseUpOrbit, limitOrbit, stepOrbit } from './orbit.ts'
 import { overviewCamera, placeCamera } from './overview-camera.ts'
+import { PAPER } from './paper.ts'
 import { sceneBox, seaLevelPoint } from './space.ts'
 import { TerrainPoints } from './TerrainPoints.tsx'
 
-/** The prototype's paper and its matte shallow-sea grey (home-repo PR 5). */
-const PAPER = '#eceeee'
-const PAPER_SRGB = new Vector3(0xec / 255, 0xee / 255, 0xee / 255)
+/** The paper as the bead shader takes it, and the prototype's matte shallow-sea grey. */
+const PAPER_SRGB = new Vector3(...new Color(PAPER).convertLinearToSRGB().toArray())
 const SEA = '#cccfd1'
 
 const { minX, minY, maxX, maxY } = WATCH_AREA.utm

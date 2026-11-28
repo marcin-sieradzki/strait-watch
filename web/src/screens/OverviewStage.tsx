@@ -3,6 +3,7 @@
 import type { StraitId } from '@strait-watch/ais'
 import dynamic from 'next/dynamic'
 import { useCallback, useRef } from 'react'
+import { PAPER } from '../scene/paper.ts'
 import { OVERVIEW_LOOK } from '../terrain/terrain.ts'
 import { useCloseUp } from '../terrain/useCloseUp.ts'
 import { useOverviewFile } from '../terrain/useOverviewFile.ts'
@@ -15,6 +16,8 @@ import styles from './OverviewStage.module.css'
 import { StraitMarkers } from './StraitMarkers.tsx'
 import { StraitPicker } from './StraitPicker.tsx'
 import { TerrainLoading } from './TerrainLoading.tsx'
+
+const VEIL_STYLE = { background: PAPER }
 
 // Three and the scene are the heavy part of the page: they load after the shell and the loading
 // state have painted, and never render on the server.
@@ -51,7 +54,7 @@ export function OverviewStage() {
         veilRef={veil}
         markersRef={markers}
       />
-      <div ref={veil} className={styles.veil} aria-hidden />
+      <div ref={veil} className={styles.veil} style={VEIL_STYLE} aria-hidden />
       {view.kind === 'overview' ? <StraitMarkers markersRef={markers} onPick={pick} /> : null}
       {terrain.status === 'ready' ? null : (
         <TerrainLoading
