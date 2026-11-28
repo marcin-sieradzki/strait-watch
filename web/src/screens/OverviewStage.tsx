@@ -9,11 +9,10 @@ import { useFeed, useFeedNotice } from '../feed/useFeed.ts'
 import { usePickVessel } from '../picking/usePickVessel.ts'
 import { VesselHoverName, type HoverReporter } from '../picking/VesselHoverName.tsx'
 import type { VesselHover } from '../picking/VesselPicking.tsx'
-import { PAPER } from '../scene/paper.ts'
-import { OVERVIEW_LOOK } from '../terrain/terrain.ts'
+import { OVERVIEW_LAND_URL } from '../land/land.ts'
+import { useLand } from '../land/useLand.ts'
+import { SEA } from '../scene/colours.ts'
 import { useCloseUp } from '../terrain/useCloseUp.ts'
-import { useOverviewFile } from '../terrain/useOverviewFile.ts'
-import { useTerrain } from '../terrain/useTerrain.ts'
 import { VesselSearch } from '../search/VesselSearch.tsx'
 import { useReducedMotion } from '../view/useReducedMotion.ts'
 import { usePhoneViewport } from '../view/usePhoneViewport.ts'
@@ -24,17 +23,16 @@ import { FeedNotice } from './FeedNotice.tsx'
 import styles from './OverviewStage.module.css'
 import { StraitMarkers } from './StraitMarkers.tsx'
 import { StraitButtons } from './StraitButtons.tsx'
-import { TerrainLoading } from './TerrainLoading.tsx'
 
-const VEIL_STYLE = { background: PAPER }
+const VEIL_STYLE = { background: SEA }
 
-// Three and the scene are the heavy part of the page: they load after the shell and the loading
-// state have painted, and never render on the server.
+// Three and the scene are the heavy part of the page: they load after the shell has painted, and
+// never render on the server.
 const Scene = dynamic(() => import('../scene/Scene.tsx').then((m) => m.Scene), { ssr: false })
 
 /**
- * The scene with the Overview's terrain (the phone file on a phone) and the loading state while
- * it downloads, the Vessels streamed from the worker and the Feed Notice when they may not be current, the Strait markers, the top bar with the Strait buttons and search, and the Close-up panel with its Back button. `data-view` names the view
+ * The scene with the Overview's flat land (the sea alone until it has loaded, or if it can't),
+ * the Vessels streamed from the worker and the Feed Notice when they may not be current, the Strait markers, the top bar with the Strait buttons and search, and the Close-up panel with its Back button. `data-view` names the view
  * state and `data-picked` the picked Vessel's MMSI, for the journeys in `e2e/`.
  *
  * Clicking a Vessel and choosing a search result (VesselSearch, in the top bar) both go
@@ -42,7 +40,7 @@ const Scene = dynamic(() => import('../scene/Scene.tsx').then((m) => m.Scene), {
  * phone the Card is a bottom sheet.
  */
 export function OverviewStage() {
-  const terrain = useTerrain(useOverviewFile(), OVERVIEW_LOOK)
+  const land = useLand(OVERVIEW_LAND_URL)
   const [view, dispatch] = useView()
   const strait = viewedStrait(view)
   const closeUp = useCloseUp(strait)
@@ -69,7 +67,7 @@ export function OverviewStage() {
     <div className={styles.stage} data-view={view.kind} data-picked={picked ?? undefined}>
       <Scene
         className={styles.scene}
-        terrain={terrain.status === 'ready' ? terrain.terrain : null}
+        land={land}
         closeUp={closeUp.status === 'ready' ? closeUp.value : null}
         view={view}
         onViewEvent={dispatch}
@@ -84,13 +82,6 @@ export function OverviewStage() {
       <VesselHoverName store={feed.store} reporterRef={hoverName} />
       <div ref={veil} className={styles.veil} style={VEIL_STYLE} aria-hidden />
       {view.kind === 'overview' ? <StraitMarkers markersRef={markers} onPick={pick} /> : null}
-      {terrain.status === 'ready' ? null : (
-        <TerrainLoading
-          className={styles.loading}
-          failed={terrain.status === 'failed'}
-          progress={terrain.status === 'loading' ? terrain.progress : null}
-        />
-      )}
       <FeedNotice className={styles.notice} notice={notice} />
       <div className={styles.controls}>
         <Surface variant="glass" className={styles.topBar} render={<header />}>

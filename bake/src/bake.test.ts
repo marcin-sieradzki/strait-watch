@@ -1,46 +1,78 @@
-import { decodeTerrain, fromUtm, toUtm, type UtmBox } from '@strait-watch/ais'
+import { decodeLandShape, fromUtm, toUtm, type LandShape, type UtmBox } from '@strait-watch/ais'
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { bake, type TerrainFileSpec } from './bake.ts'
-import { writeDemTiles, writeLandPolygons } from './test-sources.ts'
+import { bake, type LandFileSpec } from './bake.ts'
+import { writeLandPolygons, type Ring } from './test-sources.ts'
 
-// A 20 km square on Zealand's latitude. Land is everything west of the square's centre meridian;
-// the DEM rises northwards everywhere, sea included, so only the polygon can tell land from sea.
-// North of SOFT_COAST the DEM reads below sea level on land too, as Terrarium does near coasts.
-const EXTENT: UtmBox = { minX: 690_000, minY: 6_190_000, maxX: 710_000, maxY: 6_210_000 }
-const CENTRE = fromUtm(700_000, 6_200_000)
-const COAST_LON = CENTRE.lon
-const SOFT_COAST = CENTRE.lat + 0.05
-const SOUTH = fromUtm(700_000, EXTENT.minY).lat
-const demHeight = (lat: number) => (lat > SOFT_COAST ? -3 : 5 + (lat - SOUTH) * 1_000)
-
-const FILE: TerrainFileSpec = {
-  name: 'overview',
-  extent: EXTENT,
-  spacing: 690,
-  demZoom: 9,
-  exaggeration: 12,
-  maxExtra: 1,
-}
-
-let root: string
-let cacheDir: string
 const noNetwork = async (url: string) => {
   throw new Error(`no network in tests, asked for ${url}`)
 }
 
+/** The lon/lat ring of a UTM box's corners. */
+function lonLatBox(box: UtmBox): Ring {
+  return [
+    [box.minX, box.minY],
+    [box.maxX, box.minY],
+    [box.maxX, box.maxY],
+    [box.minX, box.maxY],
+  ].map(([x, y]) => {
+    const { lat, lon } = fromUtm(x!, y!)
+    return [lon, lat]
+  })
+}
+
+/** The land a decoded file covers, in square metres. */
+function areaOf({ positions, triangles }: LandShape): number {
+  let area = 0
+  for (let t = 0; t < triangles.length; t += 3) {
+    const [a, b, c] = [triangles[t]! * 2, triangles[t + 1]! * 2, triangles[t + 2]! * 2]
+    area += Math.abs(
+      (positions[b]! - positions[a]!) * (positions[c + 1]! - positions[a + 1]!) -
+        (positions[c]! - positions[a]!) * (positions[b + 1]! - positions[a + 1]!),
+    )
+  }
+  return area / 2
+}
+
+/** Whether a UTM point lies inside one of a decoded file's triangles. */
+function covers({ header, positions, triangles }: LandShape, x: number, y: number): boolean {
+  const px = x - header.origin.x
+  const py = y - header.origin.y
+  const side = (a: number, b: number) =>
+    (positions[b]! - positions[a]!) * (py - positions[a + 1]!) -
+    (positions[b + 1]! - positions[a + 1]!) * (px - positions[a]!)
+  for (let t = 0; t < triangles.length; t += 3) {
+    const [a, b, c] = [triangles[t]! * 2, triangles[t + 1]! * 2, triangles[t + 2]! * 2]
+    const s = [side(a, b), side(b, c), side(c, a)]
+    if (s.every((v) => v >= 0) || s.every((v) => v <= 0)) return true
+  }
+  return false
+}
+
+// A 20 km square on Zealand's latitude. Land is everything west of the square's centre meridian,
+// but for a 2 km lake (a hole in the land polygon) 5 km west of it.
+const EXTENT: UtmBox = { minX: 690_000, minY: 6_190_000, maxX: 710_000, maxY: 6_210_000 }
+const COAST_LON = fromUtm(700_000, 6_200_000).lon
+const LAKE: UtmBox = { minX: 694_000, minY: 6_199_000, maxX: 696_000, maxY: 6_201_000 }
+const FILE: LandFileSpec = { name: 'overview', extent: EXTENT, tolerance: 150 }
+
+let root: string
+let cacheDir: string
+
 beforeAll(() => {
   root = mkdtempSync(join(tmpdir(), 'bake-test-'))
   cacheDir = join(root, 'cache')
-  writeDemTiles(cacheDir, 9, { south: 55.6, west: 11.6, north: 56.1, east: 12.2 }, demHeight)
   writeLandPolygons(cacheDir, [
     [
-      [10, 54],
-      [COAST_LON, 54],
-      [COAST_LON, 57],
-      [10, 57],
+      [
+        [10, 54],
+        [COAST_LON, 54],
+        [COAST_LON, 57],
+        [10, 57],
+      ],
+      lonLatBox(LAKE),
     ],
   ])
 })
@@ -57,59 +89,39 @@ async function bakeInto(dir: string, options: { limitBytes?: number; log?: strin
     limitBytes: options.limitBytes,
     log: (line) => options.log?.push(line),
   })
-  return { outDir, result }
+  const shape = await decodeLandShape(readFileSync(join(outDir, 'overview.bin')))
+  return { outDir, result, shape }
 }
 
 describe('the bake', () => {
-  it('writes a file whose header the web app’s decoder reads back', async () => {
-    const { outDir } = await bakeInto('header')
-    const cloud = await decodeTerrain(readFileSync(join(outDir, 'overview.bin')))
-    expect(cloud.header.version).toBe(1)
-    expect(cloud.header.extent).toEqual(EXTENT)
-    expect(cloud.header.spacing).toBe(690)
-    expect(cloud.header.origin).toEqual({ x: 656_000, y: 6_237_000 })
-    expect(cloud.positions.length).toBe(cloud.header.count * 3)
+  it('writes a Land Shape file over the spec’s extent, around the scene origin', async () => {
+    const { shape } = await bakeInto('header')
+    expect(shape.header.extent).toEqual(EXTENT)
+    expect(shape.header.origin).toEqual({ x: 656_000, y: 6_237_000 })
+    expect(shape.triangles.length).toBeGreaterThan(0)
   })
 
-  it('puts every point inside the extent and none on the sea side of the polygon', async () => {
-    const { outDir } = await bakeInto('land')
-    const { header, positions } = await decodeTerrain(readFileSync(join(outDir, 'overview.bin')))
-    // Half of a 20 km square at one point per 690 m cell, give or take the steep-face extras.
-    expect(header.count).toBeGreaterThan((0.85 * (10_000 * 20_000)) / 690 ** 2)
-    expect(header.count).toBeLessThan((1.3 * (10_000 * 20_000)) / 690 ** 2)
-    for (let i = 0; i < header.count; i++) {
-      const x = positions[i * 3]! + header.origin.x
-      const y = positions[i * 3 + 1]! + header.origin.y
+  it('covers the land inside the extent, less the lake, and no more', async () => {
+    const { shape } = await bakeInto('area')
+    // Half the 20 km square, less the 2 km lake; the straight coast simplifies to almost nothing.
+    expect(Math.abs(areaOf(shape) - (10_000 * 20_000 - 2_000 * 2_000))).toBeLessThan(1_000_000)
+    const { origin } = shape.header
+    for (let i = 0; i < shape.positions.length; i += 2) {
+      const x = shape.positions[i]! + origin.x
+      const y = shape.positions[i + 1]! + origin.y
       expect(x).toBeGreaterThanOrEqual(EXTENT.minX - 1)
       expect(x).toBeLessThanOrEqual(EXTENT.maxX + 1)
       expect(y).toBeGreaterThanOrEqual(EXTENT.minY - 1)
       expect(y).toBeLessThanOrEqual(EXTENT.maxY + 1)
-      // 16-bit positions over 20 km are good to a third of a metre: about 5e-6 degrees.
-      expect(fromUtm(x, y).lon).toBeLessThan(COAST_LON + 1e-5)
     }
+    expect(covers(shape, 692_000, 6_195_000)).toBe(true)
+    expect(covers(shape, 705_000, 6_195_000)).toBe(false)
   })
 
-  it('takes heights from the DEM, and keeps land the DEM puts under the sea just above it', async () => {
-    const { outDir } = await bakeInto('heights')
-    const { header, positions } = await decodeTerrain(readFileSync(join(outDir, 'overview.bin')))
-    const dry: { height: number; dem: number }[] = []
-    const soft: number[] = []
-    for (let i = 0; i < header.count; i++) {
-      const { lat } = fromUtm(
-        positions[i * 3]! + header.origin.x,
-        positions[i * 3 + 1]! + header.origin.y,
-      )
-      const height = positions[i * 3 + 2]!
-      if (lat < SOFT_COAST - 0.01) dry.push({ height, dem: demHeight(lat) })
-      else if (lat > SOFT_COAST + 0.01) soft.push(height)
-    }
-    expect(dry.length).toBeGreaterThan(100)
-    for (const { height, dem } of dry) expect(height).toBeCloseTo(dem, 0)
-    expect(soft.length).toBeGreaterThan(20)
-    for (const height of soft) {
-      expect(height).toBeGreaterThan(0)
-      expect(height).toBeLessThan(2)
-    }
+  it('keeps a lake inside the land as water', async () => {
+    const { shape } = await bakeInto('lake')
+    expect(covers(shape, 695_000, 6_200_000)).toBe(false)
+    expect(covers(shape, 695_000, 6_202_000)).toBe(true)
   })
 
   it('writes byte-identical files when run again without changes', async () => {
@@ -136,7 +148,7 @@ describe('the bake', () => {
         cacheDir,
         outDir,
         download: noNetwork,
-        limitBytes: 1_000,
+        limitBytes: 100,
         log: () => {},
       }),
     ).rejects.toThrow(/limit/)
@@ -147,43 +159,34 @@ describe('the bake', () => {
 // A Close-up in miniature on 56°N, where osmdata splits its land polygons: the land is two pieces
 // meeting along the parallel, the south piece's edge one long degree-wide line and the north
 // piece's broken at every quarter degree, as osmdata's pieces are. Projected, a parallel curves
-// about 100 m away from a straight chord of it. The DEM tiles meet inside the square too. The
-// pieces either meet exactly or, as osmdata's real ones do, overlap by 0.0005° (about 55 m) each.
+// about 100 m away from a straight chord of it. The pieces either meet exactly or, as osmdata's
+// real ones do, overlap by 0.0005° (about 55 m) each way. The square is 5 km, wide enough that
+// the bake works it in more than one piece.
 describe.each([
   { pieces: 'meeting exactly', overlap: 0 },
   { pieces: 'overlapping', overlap: 0.0005 },
-])(
-  'a Close-up across a split in the land polygons ($pieces) and a DEM tile edge',
-  ({ overlap }) => {
-    const ZOOM = 13
-    // A zoom-13 tile edge: the square straddles it.
-    const TILE_EDGE_LON = (4380 / 2 ** ZOOM) * 360 - 180
-    const centre = toUtm(56, TILE_EDGE_LON)
-    const SPACING = 21
-    const extent: UtmBox = {
-      minX: Math.round(centre.x) - 1_000,
-      minY: Math.round(centre.y) - 1_000,
-      maxX: Math.round(centre.x) + 1_000,
-      maxY: Math.round(centre.y) + 1_000,
-    }
-    const height = (lon: number) => 10 + (lon - 12) * 100
-    let splitRoot: string
+])('a Close-up across a split in the land polygons ($pieces)', ({ overlap }) => {
+  const centre = toUtm(56, 12.5)
+  const extent: UtmBox = {
+    minX: Math.round(centre.x) - 2_500,
+    minY: Math.round(centre.y) - 2_500,
+    maxX: Math.round(centre.x) + 2_500,
+    maxY: Math.round(centre.y) + 2_500,
+  }
+  let splitRoot: string
 
-    beforeAll(() => {
-      splitRoot = mkdtempSync(join(tmpdir(), 'bake-split-'))
-      writeDemTiles(
-        join(splitRoot, 'cache'),
-        ZOOM,
-        { south: 55.9, west: 12.3, north: 56.1, east: 12.7 },
-        (_lat, lon) => height(lon),
-      )
-      writeLandPolygons(join(splitRoot, 'cache'), [
+  beforeAll(() => {
+    splitRoot = mkdtempSync(join(tmpdir(), 'bake-split-'))
+    writeLandPolygons(join(splitRoot, 'cache'), [
+      [
         [
           [12, 55],
           [13, 55],
           [13, 56 + overlap],
           [12, 56 + overlap],
         ],
+      ],
+      [
         [
           [12, 56 - overlap],
           [12.25, 56 - overlap],
@@ -193,42 +196,35 @@ describe.each([
           [13, 57],
           [12, 57],
         ],
-      ])
+      ],
+    ])
+  })
+
+  afterAll(() => rmSync(splitRoot, { recursive: true, force: true }))
+
+  it('covers the all-land square once, with no seam and nothing counted twice', async () => {
+    const outDir = join(splitRoot, 'out')
+    await bake({
+      files: [{ name: 'closeup-split', extent, tolerance: 5 }],
+      cacheDir: join(splitRoot, 'cache'),
+      outDir,
+      download: noNetwork,
+      log: () => {},
     })
-
-    afterAll(() => rmSync(splitRoot, { recursive: true, force: true }))
-
-    it('puts a bead on every grid node of all-land ground, with no seam where the pieces meet', async () => {
-      const outDir = join(splitRoot, 'out')
-      await bake({
-        files: [
-          {
-            name: 'closeup-split',
-            extent,
-            spacing: SPACING,
-            demZoom: ZOOM,
-            exaggeration: 8,
-            maxExtra: 4,
-          },
-        ],
-        cacheDir: join(splitRoot, 'cache'),
-        outDir,
-        download: noNetwork,
-        log: () => {},
-      })
-      const { header, positions } = await decodeTerrain(
-        readFileSync(join(outDir, 'closeup-split.bin')),
-      )
-      const nodes = Math.floor(2_000 / SPACING) ** 2
-      expect(header.count).toBe(nodes)
-      // Heights carry on across the DEM tile edge.
-      for (let i = 0; i < header.count; i++) {
-        const { lon } = fromUtm(
-          positions[i * 3]! + header.origin.x,
-          positions[i * 3 + 1]! + header.origin.y,
-        )
-        expect(positions[i * 3 + 2]!).toBeCloseTo(height(lon), 0)
+    const shape = await decodeLandShape(readFileSync(join(outDir, 'closeup-split.bin')))
+    expect(Math.abs(areaOf(shape) - 5_000 * 5_000)).toBeLessThan(5_000)
+    // Along the split, every 20 m.
+    for (let x = extent.minX + 10; x < extent.maxX; x += 20) {
+      const { y } = toUtm(56, fromUtm(x, centre.y).lon)
+      expect(covers(shape, x, y), `${x}`).toBe(true)
+    }
+    // Everywhere else, every 50 m: no seam anywhere.
+    const sea: string[] = []
+    for (let y = extent.minY + 25; y < extent.maxY; y += 50) {
+      for (let x = extent.minX + 25; x < extent.maxX; x += 50) {
+        if (!covers(shape, x, y)) sea.push(`${x}, ${y}`)
       }
-    })
-  },
-)
+    }
+    expect(sea).toEqual([])
+  })
+})

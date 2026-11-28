@@ -1,6 +1,6 @@
 /**
- * `npm run bake`: bakes every terrain file into `web/public/terrain`, caching the DEM tiles and
- * land polygons it downloads in `.cache/bake` (gitignored) for the next run.
+ * `npm run bake`: bakes every land file into `web/public/land`, caching the land polygons it
+ * downloads in `.cache/bake` (gitignored) for the next run.
  */
 import { createWriteStream } from 'node:fs'
 import { rename } from 'node:fs/promises'
@@ -9,7 +9,7 @@ import { pipeline } from 'node:stream/promises'
 import { fileURLToPath } from 'node:url'
 import { bake } from './bake.ts'
 import type { Download } from './sources.ts'
-import { TERRAIN_FILES } from './terrain-files.ts'
+import { LAND_FILES } from './land-files.ts'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 
@@ -32,9 +32,9 @@ const download: Download = async (url, dest) => {
 
 try {
   await bake({
-    files: TERRAIN_FILES,
+    files: LAND_FILES,
     cacheDir: `${root}.cache/bake`,
-    outDir: `${root}web/public/terrain`,
+    outDir: `${root}web/public/land`,
     download,
     log: (line) => console.log(line),
   })

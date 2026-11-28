@@ -10,9 +10,7 @@
   },
   "dependencies": {
     "@strait-watch/ais": "*",
-    "pngjs": "^7.0.0"
-  },
-  "devDependencies": {
-    "@types/pngjs": "^6.0.5"
+    "earcut": "3.2.4",
+    "polygon-clipping": "0.15.7"
   }
 }

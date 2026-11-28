@@ -3,14 +3,22 @@ import { PerspectiveCamera, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
 import { FOV } from './frame.ts'
 import { seaLevelPoint } from './space.ts'
-import { closeUpPose, flightAt, planFlight, poseOf, positionOf, type CameraPose } from './flight.ts'
+import {
+  closeUpPose,
+  flightAt,
+  overviewPose,
+  planFlight,
+  poseOf,
+  positionOf,
+  type CameraPose,
+} from './flight.ts'
 
 const oresund = STRAITS.find((s) => s.id === 'oresund')!
 
 const high: CameraPose = {
   target: new Vector3(0, 0, 0),
   distance: 600_000,
-  polar: 0.55,
+  polar: (55 * Math.PI) / 180,
   azimuth: 0,
 }
 const low: CameraPose = {
@@ -105,6 +113,12 @@ describe('a flight', () => {
     expect(end.pose.distance).toBeCloseTo(low.distance, 3)
     expect(end.pose.polar).toBeCloseTo(low.polar, 6)
     expect(end.pose.azimuth).toBeCloseTo(low.azimuth, 6)
+  })
+
+  it('lands back on the Overview pitched about 55° off straight down', () => {
+    const back = planFlight(low, overviewPose(16 / 9), false)
+    const { pose } = flightAt(back, back.duration)
+    expect((pose.polar * 180) / Math.PI).toBeCloseTo(55, 0)
   })
 
   it('rises above both ends on a long hop between two low shots', () => {

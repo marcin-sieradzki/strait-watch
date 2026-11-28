@@ -7,16 +7,10 @@ test.use(pixel)
 const FLIGHT = { timeout: 15_000 }
 const LOAD = { timeout: 60_000 }
 
-test('on a phone, loads the phone Overview and enters Øresund with a tap', async ({ page }) => {
-  const phoneOverview = page.waitForResponse(
-    (response) => new URL(response.url()).pathname === '/terrain/overview-phone.bin',
-  )
+test('on a phone, shows the Overview and enters Øresund with a tap', async ({ page }) => {
   await page.goto('/')
-  expect((await phoneOverview).ok()).toBe(true)
   const view = page.locator('[data-view]')
   await expect(view).toHaveAttribute('data-view', 'overview')
-  await expect(page.getByRole('progressbar', { name: 'Loading the coast' })).toBeHidden(LOAD)
-  await expect(page.getByText('The coast didn’t load')).toHaveCount(0)
 
   await page.getByRole('button', { name: 'Fly into Øresund' }).tap()
   await expect(view).toHaveAttribute('data-view', 'closeUp', FLIGHT)

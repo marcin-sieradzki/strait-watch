@@ -19,20 +19,11 @@
  * | 64     | 2 f32  | lowest and highest height, metres                       |
  * | 72     | 3 f64  | quantisation scale x, y, height: metres per step        |
  */
-import type { StraitId, Utm, UtmBox } from './geo.ts'
+import type { Utm, UtmBox } from './geo.ts'
 
 export const TERRAIN_FORMAT_VERSION = 1
 
-/** The name, without `.bin`, of the Close-up file the bake writes for a Strait and the web app fetches. */
-export function closeUpFileName(strait: StraitId): string {
-  return `closeup-${strait}`
-}
-
-/**
- * How many times taller than life the web app draws each kind of terrain file. The bake uses the
- * same figure to decide which faces are steep enough for extra beads, so both read it from here.
- */
-export const OVERVIEW_EXAGGERATION = 12
+/** How many times taller than life the web app draws a Close-up's terrain file. */
 export const CLOSE_UP_EXAGGERATION = 8
 
 const MAGIC = [0x53, 0x57, 0x54, 0x46] // "SWTF"

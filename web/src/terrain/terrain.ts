@@ -1,6 +1,5 @@
 import {
   CLOSE_UP_EXAGGERATION,
-  OVERVIEW_EXAGGERATION,
   closeUpFileName,
   type StraitId,
   type TerrainHeader,
@@ -8,12 +7,6 @@ import {
 
 /** How a terrain file is drawn: its heights ×`exaggeration`, lit as if ×`lightExaggeration`. */
 export type TerrainLook = { exaggeration: number; lightExaggeration: number }
-
-/** The prototype's Overview, either file (overview-file.ts): drawn ×12, lit ×60. */
-export const OVERVIEW_LOOK: TerrainLook = {
-  exaggeration: OVERVIEW_EXAGGERATION,
-  lightExaggeration: 60,
-}
 
 /** A Strait's Close-up file, as the bake names it. */
 export function closeUpUrl(strait: StraitId): string {
@@ -38,36 +31,15 @@ export type Terrain = {
 export type TerrainRequest = { file: ArrayBuffer } & TerrainLook
 export type TerrainReply = ({ ok: true } & Terrain) | { ok: false; message: string }
 
-/**
- * Downloads a terrain file, reporting the share done (null while the size is unknown), and hands
- * it to a worker that decodes and shades it.
- */
+/** Downloads a terrain file and hands it to a worker that decodes and shades it. */
 export async function loadTerrain(
   url: string,
   look: TerrainLook,
-  onProgress: (done: number | null) => void,
   signal: AbortSignal,
 ): Promise<Terrain> {
   const response = await fetch(url, { signal })
-  if (!response.ok || !response.body) throw new Error(`${url} answered ${response.status}`)
-  const total = Number(response.headers.get('content-length')) || 0
-  const reader = response.body.getReader()
-  const chunks: Uint8Array[] = []
-  let received = 0
-  onProgress(total ? 0 : null)
-  for (;;) {
-    const { done, value } = await reader.read()
-    if (done) break
-    chunks.push(value)
-    received += value.length
-    if (total) onProgress(Math.min(1, received / total))
-  }
-  const file = new Uint8Array(received)
-  let at = 0
-  for (const chunk of chunks) {
-    file.set(chunk, at)
-    at += chunk.length
-  }
+  if (!response.ok) throw new Error(`${url} answered ${response.status}`)
+  const file = new Uint8Array(await response.arrayBuffer())
 
   const worker = new Worker(new URL('./terrain.worker.ts', import.meta.url), { type: 'module' })
   try {

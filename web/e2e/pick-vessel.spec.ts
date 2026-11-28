@@ -2,7 +2,6 @@ import { expect, test, type Page } from '@playwright/test'
 
 // Fed by the local worker replaying the Capture (playwright.config.ts).
 const FLIGHT = { timeout: 15_000 }
-const LOAD = { timeout: 60_000 }
 const ZOOM_TICKS = 8
 
 function view(page: Page) {
@@ -61,7 +60,6 @@ test('clicks a Vessel in Øresund, flies into the Close-up with its Card, and Es
 }) => {
   await page.goto('/')
   await expect(view(page)).toHaveAttribute('data-view', 'overview')
-  await expect(page.getByRole('progressbar', { name: 'Loading the coast' })).toBeHidden(LOAD)
   // In the Overview a Strait's extent is only a few px across, mostly under its marker: zoom in
   // so its Vessels show around the marker.
   await page.mouse.move(640, 360)

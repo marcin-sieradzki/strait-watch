@@ -9,20 +9,11 @@
   touch-action: none;
 }
 
-/* What a reduced-motion flight fades the screen to: the paper (scene/paper.ts). The scene sets its opacity. */
+/* What a reduced-motion flight fades the screen to: the sea (scene/colours.ts). The scene sets its opacity. */
 .veil {
   position: absolute;
   inset: 0;
   opacity: 0;
-  pointer-events: none;
-}
-
-.loading {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  padding-inline: var(--perron-space-200);
   pointer-events: none;
 }
 
@@ -81,7 +72,7 @@
   pointer-events: none;
 }
 
-/* On a phone (PHONE_VIEWPORT in terrain/overview-file.ts) the credit line wraps to two or three
+/* On a phone (PHONE_VIEWPORT in view/usePhoneViewport.ts) the credit line wraps to two or three
    lines, so the notice sits higher, clear of it. Raw sizes: a media query can't read a custom
    property, and this one must match PHONE_VIEWPORT, not Perron's phone breakpoint. */
 @media (max-width: 600px), (max-height: 500px) {

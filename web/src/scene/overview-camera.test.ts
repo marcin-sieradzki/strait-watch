@@ -44,6 +44,14 @@ describe('the Overview camera', () => {
     })
   }
 
+  it('pitches about 55° off straight down, so the flat map recedes to a horizon', () => {
+    const { position, target } = overviewCamera(16 / 9)
+    const [dx, dy, dz] = position.map((v, i) => v - target[i]!) as [number, number, number]
+    const pitch = (Math.atan2(Math.hypot(dx, dz), dy) * 180) / Math.PI
+    expect(pitch).toBeGreaterThan(53)
+    expect(pitch).toBeLessThan(57)
+  })
+
   it('looks down at the sea from above, tilted, with north up the screen', () => {
     const camera = cameraFor(16 / 9)
     expect(camera.position.y).toBeGreaterThan(0)

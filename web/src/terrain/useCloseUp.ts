@@ -8,7 +8,7 @@ import { createTerrainCache, type TerrainCacheState } from './terrain-cache.ts'
 /** Every Close-up this visit has entered, kept for the rest of it. */
 const closeUps = createTerrainCache((strait: StraitId) =>
   // Never aborted: a Close-up left half-loaded is still wanted the next time its Strait is entered.
-  loadTerrain(closeUpUrl(strait), CLOSE_UP_LOOK, () => {}, new AbortController().signal).catch(
+  loadTerrain(closeUpUrl(strait), CLOSE_UP_LOOK, new AbortController().signal).catch(
     (error: unknown) => {
       console.error(`The ${strait} Close-up did not load`, error)
       throw error

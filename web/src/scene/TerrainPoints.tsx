@@ -10,9 +10,9 @@ import { sceneBox } from './space.ts'
 const BEAD_WIDTH = 1.05
 
 /**
- * One terrain file as one raw `THREE.Points` (ADR 0003): the buffers come straight from the
- * worker, and React never touches a point. `edgeFade` is how many metres it fades out over
- * towards its extent's edge; `fade` ties it to the Close-up crossfade.
+ * A Close-up's terrain file as one raw `THREE.Points` (ADR 0003): the buffers come straight from
+ * the worker, and React never touches a point. `edgeFade` is how many metres it fades out over
+ * towards its extent's edge; `fade` is how far it has faded in.
  */
 export function TerrainPoints({
   terrain,
@@ -23,7 +23,7 @@ export function TerrainPoints({
   terrain: Terrain
   paper: Vector3
   edgeFade: number
-  fade?: { as: 'reveal' | 'hide'; crossfade: CloseUpCrossfade }
+  fade: CloseUpCrossfade
 }) {
   const { geometry, material } = useMemo(() => {
     const points = new BufferGeometry()
