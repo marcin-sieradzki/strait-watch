@@ -6,8 +6,10 @@ import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import { Color, Fog, Vector3 } from 'three'
 import type { PerspectiveCamera } from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import type { VesselStore } from '../feed/vessel-store.ts'
 import type { Terrain } from '../terrain/terrain.ts'
 import { LEAVE_ZOOM, type ViewEvent, type ViewState } from '../view/view.ts'
+import { VesselLayer } from '../vessels/VesselLayer.tsx'
 import { CloseUpCrossfade } from './bead-material.ts'
 import {
   closeUpPose,
@@ -55,11 +57,13 @@ export type SceneProps = {
   veilRef: RefObject<HTMLElement | null>
   /** The Overview's Strait markers, which the scene keeps over their Straits. */
   markersRef: RefObject<Map<StraitId, HTMLElement>>
+  /** The Vessels to draw, read each frame. */
+  vessels: VesselStore
 }
 
 /**
  * The 3D scene: the Overview's point cloud (once loaded) on a matte sea, the Close-up being viewed
- * fading in over it, and the camera rig that orbits and flies.
+ * fading in over it, the Vessels, and the camera rig that orbits and flies.
  */
 export function Scene({
   className,
@@ -70,6 +74,7 @@ export function Scene({
   reducedMotion,
   veilRef,
   markersRef,
+  vessels,
 }: SceneProps) {
   const fade = useMemo(() => {
     const crossfade = new CloseUpCrossfade()
@@ -112,6 +117,7 @@ export function Scene({
           fade={fade}
         />
       ) : null}
+      <VesselLayer store={vessels} />
     </Canvas>
   )
 }
