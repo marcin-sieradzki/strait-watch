@@ -61,7 +61,7 @@ describe('the Vessel under the pointer', () => {
     meshes.dispose()
   })
 
-  it('says where a Vessel is drawn and how long, for the highlight and the camera to follow', () => {
+  it('says where a Vessel is drawn, how long and in which class, for the ring and the follow', () => {
     const meshes = createVesselMeshes()
     meshes.draw(
       [
@@ -76,7 +76,9 @@ describe('the Vessel under the pointer', () => {
       view,
     )
     const at = new Vector3()
-    expect(drawnAt(meshes.meshes, 219_000_005, at)).toBeCloseTo(90)
+    const drawn = drawnAt(meshes.meshes, 219_000_005, at)
+    expect(drawn?.length).toBeCloseTo(90)
+    expect(drawn?.vesselClass).toBe('passenger')
     expect(at.toArray().map((n) => Math.round(n))).toEqual([600, 0, -250])
     expect(drawnAt(meshes.meshes, 219_000_006, at)).toBeNull()
     meshes.dispose()

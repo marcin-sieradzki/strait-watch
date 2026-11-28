@@ -1,0 +1,52 @@
+import { SCENE_ORIGIN } from '@strait-watch/ais'
+import { Matrix4, Vector3 } from 'three'
+import { describe, expect, it } from 'vitest'
+import { INSTANCE_OPACITY } from './instance-opacity.ts'
+import { createShadowMesh } from './shadow-mesh.ts'
+import { drawnVessel } from './testing/vessel.ts'
+import { testView } from './testing/view.ts'
+
+describe('Shadow mesh', () => {
+  it('lays each Vessel’s shadow on the water south-east of its glyph, along its hull', () => {
+    const shadows = createShadowMesh()
+    // 2 km east of the scene origin, heading east, 100 m long.
+    const ferry = drawnVessel(1, {
+      vesselClass: 'passenger',
+      x: SCENE_ORIGIN.x + 2_000,
+      heading: 90,
+      length: 100,
+    })
+    shadows.draw([ferry], testView())
+    expect(shadows.mesh.count).toBe(1)
+    const matrix = new Matrix4()
+    shadows.mesh.getMatrixAt(0, matrix)
+    const centre = new Vector3(0, 0, 0).applyMatrix4(matrix)
+    // A fifth of 100 m to the south-east: about 14 m east and 14 m south (+z).
+    expect(centre.x).toBeCloseTo(2_000 + 20 / Math.SQRT2)
+    expect(centre.z).toBeCloseTo(20 / Math.SQRT2)
+    expect(centre.y).toBeGreaterThanOrEqual(0)
+    expect(centre.y).toBeLessThan(1)
+    // The shadow's long axis (model z) turns with the hull: heading east, it runs along x.
+    const bowEnd = new Vector3(0, 0, -0.5).applyMatrix4(matrix).sub(centre)
+    expect(bowEnd.x).toBeCloseTo(115 / 2)
+    expect(bowEnd.z).toBeCloseTo(0)
+    shadows.dispose()
+  })
+
+  it('fades with its Vessel, and is not drawn for a Vessel faded out', () => {
+    const shadows = createShadowMesh()
+    shadows.draw(
+      [
+        drawnVessel(1, { stale: true }, 0.35),
+        drawnVessel(2, {}, 0),
+        drawnVessel(3, { heading: null, cog: null }),
+      ],
+      testView(),
+    )
+    expect(shadows.mesh.count).toBe(2)
+    const opacity = shadows.mesh.geometry.getAttribute(INSTANCE_OPACITY)
+    expect(opacity.getX(0)).toBeCloseTo(0.35)
+    expect(opacity.getX(1)).toBe(1)
+    shadows.dispose()
+  })
+})
