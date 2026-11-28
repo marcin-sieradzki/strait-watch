@@ -1,0 +1,11 @@
+/* The page background is the app's to set (Perron's base.css). */
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--perron-color-surface-default);
+  overflow: hidden;
+}
