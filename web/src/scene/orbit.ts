@@ -1,6 +1,7 @@
-import { WATCH_AREA, toScene } from '@strait-watch/ais'
+import { WATCH_AREA, toScene, type Strait, type UtmBox } from '@strait-watch/ais'
 import { MathUtils, Vector3 } from 'three'
 import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { leaveDistance } from '../view/view.ts'
 import { overviewCamera } from './overview-camera.ts'
 
 /** The closest the camera comes to what it looks at: a few kilometres, coastline scale. */
@@ -11,9 +12,11 @@ const MAX_DISTANCE_FACTOR = 1.5
 const MIN_POLAR = 0.05
 const MAX_POLAR = Math.PI * 0.46
 
-const { minX, minY, maxX, maxY } = WATCH_AREA.utm
-const southWest = toScene(minX, minY)
-const northEast = toScene(maxX, maxY)
+/** The closest the Close-up camera comes: a few hundred metres, harbour scale. */
+const CLOSE_UP_MIN_DISTANCE = 500
+/** The Close-up camera may pull out a little past where zooming out leaves the Close-up. */
+const CLOSE_UP_MAX_DISTANCE_FACTOR = 1.25
+
 const shift = new Vector3()
 
 /**
@@ -23,22 +26,37 @@ const shift = new Vector3()
 export function limitOrbit(controls: OrbitControls, aspect: number): void {
   const view = overviewCamera(aspect)
   const overviewDistance = new Vector3(...view.position).distanceTo(new Vector3(...view.target))
+  limit(controls, MIN_DISTANCE, overviewDistance * MAX_DISTANCE_FACTOR)
+}
+
+/**
+ * Sets a Close-up's orbit limits: closer in than the Overview, and out a little past the distance
+ * at which zooming out leaves the Close-up (`leaveDistance`), so that zooming out can leave it.
+ */
+export function limitCloseUpOrbit(controls: OrbitControls, strait: Strait): void {
+  limit(controls, CLOSE_UP_MIN_DISTANCE, leaveDistance(strait.id) * CLOSE_UP_MAX_DISTANCE_FACTOR)
+}
+
+function limit(controls: OrbitControls, minDistance: number, maxDistance: number) {
   controls.enableDamping = true
   controls.dampingFactor = 0.07
   controls.zoomSpeed = 1.2
   controls.screenSpacePanning = false
-  controls.minDistance = MIN_DISTANCE
-  controls.maxDistance = overviewDistance * MAX_DISTANCE_FACTOR
+  controls.minDistance = minDistance
+  controls.maxDistance = maxDistance
   controls.minPolarAngle = MIN_POLAR
   controls.maxPolarAngle = MAX_POLAR
 }
 
 /**
- * Advances the controls one frame, then keeps what the camera looks at inside the Watch Area,
- * on the sea, carrying the camera along so the view's angle and distance hold.
+ * Advances the controls one frame, then keeps what the camera looks at inside `bounds` (the Watch
+ * Area, or a Close-up's extent), on the sea, carrying the camera along so the view's angle and
+ * distance hold.
  */
-export function stepOrbit(controls: OrbitControls): void {
+export function stepOrbit(controls: OrbitControls, bounds: UtmBox = WATCH_AREA.utm): void {
   controls.update()
+  const southWest = toScene(bounds.minX, bounds.minY)
+  const northEast = toScene(bounds.maxX, bounds.maxY)
   const { target } = controls
   shift.set(
     MathUtils.clamp(target.x, southWest.x, northEast.x) - target.x,

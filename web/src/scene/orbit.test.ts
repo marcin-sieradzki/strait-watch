@@ -1,9 +1,11 @@
-import { WATCH_AREA, toScene } from '@strait-watch/ais'
+import { STRAITS, WATCH_AREA, toScene } from '@strait-watch/ais'
 import { PerspectiveCamera } from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { describe, expect, it } from 'vitest'
 import { overviewCamera, placeCamera } from './overview-camera.ts'
-import { limitOrbit, stepOrbit } from './orbit.ts'
+import { leaveDistance } from '../view/view.ts'
+import { closeUpPose, positionOf } from './flight.ts'
+import { limitCloseUpOrbit, limitOrbit, stepOrbit } from './orbit.ts'
 
 const ASPECT = 16 / 9
 
@@ -70,5 +72,43 @@ describe('the Overview orbit', () => {
     // The camera moves with what it looks at, so the view's angle and distance hold.
     const after = camera.position.clone().sub(controls.target)
     expect(after.distanceTo(before)).toBeLessThan(1)
+  })
+})
+
+describe('the Close-up orbit', () => {
+  const strait = STRAITS.find((s) => s.id === 'oresund')!
+
+  function closeUpOrbit() {
+    const pose = closeUpPose(strait, ASPECT)
+    const camera = new PerspectiveCamera(28, ASPECT)
+    camera.position.copy(positionOf(pose))
+    const controls = new OrbitControls(camera)
+    controls.target.copy(pose.target)
+    limitCloseUpOrbit(controls, strait)
+    stepOrbit(controls, strait.extent)
+    return { camera, controls }
+  }
+
+  it('lets the camera come closer than the Overview allows', () => {
+    const { camera, controls } = closeUpOrbit()
+    camera.position.lerp(controls.target, 0.99)
+    stepOrbit(controls, strait.extent)
+    expect(camera.position.distanceTo(controls.target)).toBeLessThan(4_000)
+  })
+
+  it('lets the camera pull out past the distance that leaves the Close-up', () => {
+    const { camera, controls } = closeUpOrbit()
+    const away = camera.position.clone().sub(controls.target).normalize()
+    camera.position.copy(controls.target).addScaledVector(away, 10 * leaveDistance(strait.id))
+    stepOrbit(controls, strait.extent)
+    expect(camera.position.distanceTo(controls.target)).toBeGreaterThan(leaveDistance(strait.id))
+  })
+
+  it('keeps what the camera looks at inside the Strait', () => {
+    const { camera, controls } = closeUpOrbit()
+    controls.target.x += 50_000
+    camera.position.x += 50_000
+    stepOrbit(controls, strait.extent)
+    expect(controls.target.x).toBeLessThanOrEqual(toScene(strait.extent.maxX, 0).x)
   })
 })
