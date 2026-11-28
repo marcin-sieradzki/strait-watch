@@ -80,4 +80,17 @@ describe('the Vessel search', () => {
     await user.keyboard('{Escape}')
     expect(onWindowEscape).toHaveBeenCalledOnce()
   })
+
+  it('hands the next Esc to the view right after a pick, so it closes the Card', async () => {
+    const { user, onPick, onWindowEscape } = setup()
+    await user.click(box())
+    await user.keyboard('haml')
+    await screen.findByRole('option', { name: /HAMLET/ })
+    await user.keyboard('{ArrowDown}{Enter}')
+    expect(onPick).toHaveBeenCalledOnce()
+    await user.keyboard('{Escape}')
+    expect(onWindowEscape).toHaveBeenCalledOnce()
+    await user.keyboard('{Escape}')
+    expect(onWindowEscape).toHaveBeenCalledTimes(2)
+  })
 })
