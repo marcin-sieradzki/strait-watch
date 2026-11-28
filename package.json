@@ -6,10 +6,12 @@
   "workspaces": [
     "ais",
     "bake",
-    "web"
+    "web",
+    "worker"
   ],
   "scripts": {
     "dev": "npm run dev --workspace web",
+    "dev:worker": "npm run dev --workspace worker",
     "build": "npm run build --workspace web",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "oxlint",

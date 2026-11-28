@@ -54,6 +54,16 @@ _Avoid_: Zone, area, region
 The high-detail point-cloud view of one Strait that the camera flies into when a Vessel there is picked.
 _Avoid_: Zoom, detail view, inset
 
+## The worker
+
+**Feed Source**:
+Where the worker's AIS messages come from: the live aisstream feed, or a Capture replayed in its place. The rest of the worker can't tell which one runs.
+_Avoid_: Feed, stream, provider
+
+**Vessel Registry**:
+The worker's record of every Vessel's latest state, built from what the Feed Source yields; it marks Vessels Stale and removes them.
+_Avoid_: Store, cache, vessel map
+
 ## Testing
 
 **Capture**:
