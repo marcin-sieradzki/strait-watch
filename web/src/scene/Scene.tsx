@@ -46,6 +46,7 @@ import { limitCloseUpOrbit, limitOrbit, stepOrbit } from './orbit.ts'
 import { overviewCamera, placeCamera } from './overview-camera.ts'
 import { SEA } from './colours.ts'
 import { RENDER_ORDER } from './render-order.ts'
+import { screenPoint } from './screen-anchor.ts'
 import { seaLevelPoint } from './space.ts'
 
 const { minX, minY, maxX, maxY } = WATCH_AREA.utm
@@ -374,19 +375,16 @@ function StraitMarkers({ markersRef }: { markersRef: RefObject<Map<StraitId, HTM
       }),
     [],
   )
-  const projected = useMemo(() => new Vector3(), [])
+  const screen = useMemo(() => ({ x: 0, y: 0 }), [])
 
   useFrame(({ camera, size }) => {
     for (const { id, point } of points) {
       const marker = markersRef.current.get(id)
       if (!marker) continue
-      projected.copy(point).project(camera)
-      const onScreen =
-        projected.z < 1 && Math.abs(projected.x) <= 1.05 && Math.abs(projected.y) <= 1.05
-      marker.style.visibility = onScreen ? 'visible' : 'hidden'
-      if (!onScreen) continue
-      const x = (projected.x * 0.5 + 0.5) * size.width
-      const y = (-projected.y * 0.5 + 0.5) * size.height
+      const at = screenPoint(point, camera, size, screen)
+      marker.style.visibility = at ? 'visible' : 'hidden'
+      if (!at) continue
+      const { x, y } = at
       marker.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`
     }
   })
