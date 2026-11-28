@@ -1,0 +1,4 @@
+.panel {
+  inline-size: min(20rem, 100%);
+  padding: var(--perron-space-300);
+}

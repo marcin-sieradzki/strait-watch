@@ -17,3 +17,12 @@
   inline-size: fit-content;
   margin-inline-start: auto;
 }
+
+.loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding-inline: var(--perron-space-200);
+  pointer-events: none;
+}
