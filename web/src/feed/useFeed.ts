@@ -1,0 +1,27 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import { createFeedClient, type FeedClient } from './feed-client.ts'
+import { createVesselStore, type VesselStore } from './vessel-store.ts'
+
+/**
+ * The page's Vessel Store and the Feed Client that fills it from the worker at `url`
+ * (`NEXT_PUBLIC_FEED_URL`). Both live for the component's lifetime; the stream is open while it
+ * is mounted. With no URL there is no client and the store stays empty.
+ */
+export function useFeed(url: string | undefined = process.env.NEXT_PUBLIC_FEED_URL): {
+  store: VesselStore
+  client: FeedClient | null
+} {
+  const [feed] = useState(() => {
+    const store = createVesselStore()
+    return { store, client: url ? createFeedClient({ url, store }) : null }
+  })
+
+  useEffect(() => {
+    feed.client?.start()
+    return () => feed.client?.stop()
+  }, [feed])
+
+  return feed
+}

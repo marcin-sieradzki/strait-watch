@@ -3,6 +3,7 @@
 import type { StraitId } from '@strait-watch/ais'
 import dynamic from 'next/dynamic'
 import { useCallback, useRef } from 'react'
+import { useFeed } from '../feed/useFeed.ts'
 import { PAPER } from '../scene/paper.ts'
 import { OVERVIEW_LOOK } from '../terrain/terrain.ts'
 import { useCloseUp } from '../terrain/useCloseUp.ts'
@@ -24,8 +25,8 @@ const VEIL_STYLE = { background: PAPER }
 const Scene = dynamic(() => import('../scene/Scene.tsx').then((m) => m.Scene), { ssr: false })
 
 /**
- * The scene with the Overview's terrain (the phone file on a phone) and the loading state while it downloads, the Strait
- * markers and picker, and the Close-up panel with its Back button. `data-view` names the view
+ * The scene with the Overview's terrain (the phone file on a phone) and the loading state while
+ * it downloads, the Vessels streamed from the worker, the Strait markers and picker, and the Close-up panel with its Back button. `data-view` names the view
  * state, for the journeys in `e2e/`.
  */
 export function OverviewStage() {
@@ -36,6 +37,7 @@ export function OverviewStage() {
   const reducedMotion = useReducedMotion()
   const veil = useRef<HTMLDivElement | null>(null)
   const markers = useRef(new Map<StraitId, HTMLElement>())
+  const feed = useFeed()
   const pick = useCallback(
     (id: StraitId) => dispatch({ type: 'pickStrait', strait: id }),
     [dispatch],
@@ -53,6 +55,7 @@ export function OverviewStage() {
         reducedMotion={reducedMotion}
         veilRef={veil}
         markersRef={markers}
+        vessels={feed.store}
       />
       <div ref={veil} className={styles.veil} style={VEIL_STYLE} aria-hidden />
       {view.kind === 'overview' ? <StraitMarkers markersRef={markers} onPick={pick} /> : null}
