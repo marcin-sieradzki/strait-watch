@@ -1,6 +1,7 @@
 import { SCENE_ORIGIN, type Vessel } from '@strait-watch/ais'
 import { Matrix4, PerspectiveCamera, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
+import { INSTANCE_OPACITY } from './instance-opacity.ts'
 import { createVesselMeshes, type VesselMeshData } from './vessel-meshes.ts'
 
 function vessel(mmsi: number, fields: Partial<Vessel>): Vessel {
@@ -77,6 +78,23 @@ describe('Vessel meshes', () => {
     const stern = new Vector3(0, 0, 0.5).applyMatrix4(matrix)
     expect(stern.toArray().map(Math.round)).toEqual([2_000 - 60, 0, -1_000])
     expect(bow.toArray().map(Math.round)).toEqual([2_000 + 60, 0, -1_000])
+    meshes.dispose()
+  })
+})
+
+describe('Vessel meshes, opacity', () => {
+  it('draws each glyph at its Vessel’s drawn opacity, solid when it has none', () => {
+    const meshes = createVesselMeshes()
+    meshes.draw(
+      [
+        { ...vessel(219000001, { vesselClass: 'cargo' }), opacity: 0.35 },
+        vessel(219000002, { vesselClass: 'cargo' }),
+      ],
+      near(),
+    )
+    const opacity = meshes.meshes[0]!.geometry.getAttribute(INSTANCE_OPACITY)
+    expect(opacity.getX(0)).toBeCloseTo(0.35)
+    expect(opacity.getX(1)).toBe(1)
     meshes.dispose()
   })
 })

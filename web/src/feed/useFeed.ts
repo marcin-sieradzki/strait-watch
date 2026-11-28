@@ -1,7 +1,7 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { createFeedClient, type FeedClient } from './feed-client.ts'
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import { createFeedClient, type FeedClient, type FeedNotice } from './feed-client.ts'
 import { createVesselStore, type VesselStore } from './vessel-store.ts'
 
 /**
@@ -24,4 +24,15 @@ export function useFeed(url: string | undefined = process.env.NEXT_PUBLIC_FEED_U
   }, [feed])
 
   return feed
+}
+
+const noSubscription = () => () => {}
+
+/** What the Feed Notice should say for `client`, kept current; null with no client. */
+export function useFeedNotice(client: FeedClient | null): FeedNotice | null {
+  return useSyncExternalStore(
+    client ? client.subscribe : noSubscription,
+    () => client?.notice() ?? null,
+    () => null,
+  )
 }
