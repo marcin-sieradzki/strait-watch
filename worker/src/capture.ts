@@ -8,13 +8,21 @@ import { parseAisstreamMessage } from './aisstream.ts'
  */
 export type CaptureLine = { receivedAt: string; message: unknown }
 
+/** With `loop`, how long a replay waits after the last message before starting over. */
+export const LOOP_GAP_MS = 1_000
+
 /**
  * A Feed Source that replays a Capture on its original time gaps, divided by `speed` (2 plays
- * twice as fast). The first message goes out on `start`.
+ * twice as fast). The first message goes out on `start`. With `loop` it starts over LOOP_GAP_MS
+ * after the last message, for local development that shouldn't go quiet after one pass.
  */
 export function captureSource(
   capture: string,
-  { speed = 1, clock = systemClock }: { speed?: number; clock?: Clock } = {},
+  {
+    speed = 1,
+    loop = false,
+    clock = systemClock,
+  }: { speed?: number; loop?: boolean; clock?: Clock } = {},
 ): FeedSource {
   const lines = capture
     .split('\n')
@@ -27,7 +35,7 @@ export function captureSource(
     start(onMessage) {
       if (lines.length === 0) return
       const first = lines[0].at
-      const startedAt = clock.now()
+      let startedAt = clock.now()
       let next = 0
       const playDue = () => {
         cancel = null
@@ -39,6 +47,12 @@ export function captureSource(
         if (next < lines.length) {
           const wait = Math.ceil((lines[next].at - first - elapsed) / speed)
           cancel = clock.setTimeout(playDue, wait)
+        } else if (loop) {
+          cancel = clock.setTimeout(() => {
+            startedAt = clock.now()
+            next = 0
+            playDue()
+          }, LOOP_GAP_MS)
         }
       }
       playDue()
