@@ -5,23 +5,32 @@ import {
   WATCH_AREA,
   straitById,
   toScene,
+  type LandShape,
   type Mmsi,
   type StraitId,
 } from '@strait-watch/ais'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { useCallback, useEffect, useMemo, useRef, type RefObject } from 'react'
-import { Color, Fog, Vector3 } from 'three'
+import { Fog, Vector3 } from 'three'
 import type { InstancedMesh, PerspectiveCamera } from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import type { VesselStore } from '../feed/vessel-store.ts'
-import type { Terrain } from '../terrain/terrain.ts'
+import { LandLayer } from '../land/LandLayer.tsx'
+import { CloseUpFade } from '../land/fade.ts'
+import { overviewEdgeFade } from '../land/land.ts'
+import { PlaceLabelPlacer } from '../places/PlaceLabelPlacer.tsx'
 import { drawnAt } from '../picking/vessel-at.ts'
 import { VesselPicking, type VesselHover } from '../picking/VesselPicking.tsx'
-import { LEAVE_ZOOM, pickedVessel, type ViewEvent, type ViewState } from '../view/view.ts'
+import {
+  LEAVE_ZOOM,
+  pickedVessel,
+  viewedStrait,
+  type ViewEvent,
+  type ViewState,
+} from '../view/view.ts'
 import { PickedHighlight } from '../vessels/PickedHighlight.tsx'
-import { OVERVIEW_MIN_PIXELS } from '../vessels/vessel-meshes.ts'
+import { CLOSE_UP_MIN_PIXELS, OVERVIEW_MIN_PIXELS } from '../vessels/vessel-meshes.ts'
 import { VesselLayer } from '../vessels/VesselLayer.tsx'
-import { CloseUpCrossfade } from './bead-material.ts'
 import {
   closeUpPose,
   flightAt,
@@ -34,13 +43,9 @@ import {
 import { followAim, followShift } from './follow.ts'
 import { limitCloseUpOrbit, limitOrbit, stepOrbit } from './orbit.ts'
 import { overviewCamera, placeCamera } from './overview-camera.ts'
-import { PAPER } from './paper.ts'
-import { sceneBox, seaLevelPoint } from './space.ts'
-import { TerrainPoints } from './TerrainPoints.tsx'
-
-/** The paper as the bead shader takes it, and the prototype's matte shallow-sea grey. */
-const PAPER_SRGB = new Vector3(...new Color(PAPER).convertLinearToSRGB().toArray())
-const SEA = '#cccfd1'
+import { SEA } from './colours.ts'
+import { RENDER_ORDER } from './render-order.ts'
+import { seaLevelPoint } from './space.ts'
 
 const { minX, minY, maxX, maxY } = WATCH_AREA.utm
 const centre = toScene((minX + maxX) / 2, (minY + maxY) / 2)
@@ -48,22 +53,21 @@ const SEA_CENTRE = seaLevelPoint(centre.x, centre.y).toArray()
 /** The sea reaches far past the Watch Area, so its edge is lost in the fog from any allowed view. */
 const SEA_SIZE: [number, number] = [(maxX - minX) * 20, (maxY - minY) * 20]
 
-/** The Overview's beads fade out over its last 22 km, as in the prototype; a Close-up's over 2 km. */
-const OVERVIEW_EDGE_FADE = 22_000
+/** The Overview's coast glow: 1.5 km out to sea, a few pixels from the Overview's distance. */
+const OVERVIEW_GLOW_WIDTH = 1_500
+const OVERVIEW_GLOW_OPACITY = 0.35
+/** A Close-up's land fades out over its last 2 km; the Overview's over its margin (land.ts). */
 const CLOSE_UP_EDGE_FADE = 2_000
-/** Seconds for a Close-up to fade in once the camera has arrived, and out as it leaves. */
-const FADE_IN_SECONDS = 1.2
-const FADE_OUT_SECONDS = 0.5
-/** In a Close-up Vessels draw at true length (or their class's default), however small on screen,
- * all but the picked one (PICKED_MIN_PIXELS). */
-const CLOSE_UP_MIN_PIXELS = 0
+/** A Close-up's glow: 120 m, a few pixels from its framing distance; brighter on its finer coast. */
+const CLOSE_UP_GLOW_WIDTH = 120
+const CLOSE_UP_GLOW_OPACITY = 0.45
 
 export type SceneProps = {
   className?: string
-  /** The Overview's terrain, once loaded. */
-  terrain: Terrain | null
-  /** The Close-up of the Strait being entered, shown or left, once loaded. */
-  closeUp: Terrain | null
+  /** The Overview's land, once loaded; the sea alone without it. */
+  land: LandShape | null
+  /** The land of the Strait being entered, shown or left, once loaded; the Overview's alone without it. */
+  closeUp: LandShape | null
   view: ViewState
   /** Reports the camera's arrivals and zooming out of a Close-up to the view state machine. */
   onViewEvent: (event: ViewEvent) => void
@@ -72,6 +76,8 @@ export type SceneProps = {
   veilRef: RefObject<HTMLElement | null>
   /** The Overview's Strait markers, which the scene keeps over their Straits. */
   markersRef: RefObject<Map<StraitId, HTMLElement>>
+  /** The place labels the view shows, by name, which the scene keeps over their towns. */
+  placesRef: RefObject<Map<string, HTMLElement>>
   /** The Vessels to draw, read each frame. */
   vessels: VesselStore
   /** A click or tap on a Vessel, by MMSI: the stage's `pickVessel`. */
@@ -84,18 +90,19 @@ export type SceneProps = {
 }
 
 /**
- * The 3D scene: the Overview's point cloud (once loaded) on a matte sea, the Close-up being viewed
- * fading in over it, the Vessels, and the camera rig that orbits and flies.
+ * The 3D scene: the Overview's flat land (once loaded) on a dark sea that fades into mist, the
+ * Close-up being viewed fading in over it, the Vessels, and the camera rig that orbits and flies.
  */
 export function Scene({
   className,
-  terrain,
+  land,
   closeUp,
   view,
   onViewEvent,
   reducedMotion,
   veilRef,
   markersRef,
+  placesRef,
   vessels,
   onPickVessel,
   onHoverVessel,
@@ -105,47 +112,43 @@ export function Scene({
   // Removed Vessels stay drawn while they fade out; only those the store still holds can be picked.
   const pickable = useCallback((mmsi: Mmsi) => vessels.get(mmsi) !== undefined, [vessels])
   const picked = pickedVessel(view)
-  const fade = useMemo(() => {
-    const crossfade = new CloseUpCrossfade()
-    return {
-      crossfade,
-      hide: { as: 'hide', crossfade },
-      reveal: { as: 'reveal', crossfade },
-    } as const
-  }, [])
+  const closeUpFade = useMemo(() => new CloseUpFade(), [])
 
   return (
     <Canvas className={className} dpr={[1, 2]} gl={{ antialias: true }} flat>
-      <color attach="background" args={[PAPER]} />
-      <fog attach="fog" args={[PAPER, 1, 2]} />
+      <color attach="background" args={[SEA]} />
+      <fog attach="fog" args={[SEA, 1, 2]} />
       <CameraRig
         view={view}
         onViewEvent={onViewEvent}
         reducedMotion={reducedMotion}
         veilRef={veilRef}
-        crossfade={fade.crossfade}
+        closeUpFade={closeUpFade}
         meshesRef={meshes}
         coverRef={coverRef}
       />
       <StraitMarkers markersRef={markersRef} />
-      <mesh position={SEA_CENTRE} rotation-x={-Math.PI / 2}>
+      <PlaceLabelPlacer labelsRef={placesRef} />
+      <mesh position={SEA_CENTRE} rotation-x={-Math.PI / 2} renderOrder={RENDER_ORDER.sea}>
         <planeGeometry args={SEA_SIZE} />
-        <meshBasicMaterial color={SEA} />
+        <meshBasicMaterial color={SEA} depthTest={false} depthWrite={false} />
       </mesh>
-      {terrain ? (
-        <TerrainPoints
-          terrain={terrain}
-          paper={PAPER_SRGB}
-          edgeFade={OVERVIEW_EDGE_FADE}
-          fade={fade.hide}
+      {land ? (
+        <LandLayer
+          land={land}
+          edgeFade={overviewEdgeFade(land.header.extent)}
+          glowWidth={OVERVIEW_GLOW_WIDTH}
+          glowOpacity={OVERVIEW_GLOW_OPACITY}
         />
       ) : null}
       {closeUp ? (
-        <CloseUpPoints
-          terrain={closeUp}
+        <CloseUpLand
+          // A new Close-up starts its fade from nothing.
+          key={viewedStrait(view)}
+          land={closeUp}
           shown={view.kind === 'closeUp'}
           reducedMotion={reducedMotion}
-          fade={fade}
+          fade={closeUpFade}
         />
       ) : null}
       <VesselLayer
@@ -166,39 +169,34 @@ export function Scene({
 }
 
 /**
- * A Close-up's denser cloud. It fades in, bead by bead, once the camera has arrived, while the
- * Overview's beads under it give way; it fades out as the camera leaves.
+ * A Close-up's fine land. It fades in over the Overview's once the camera has arrived, and out as
+ * the camera leaves (fade.ts).
  */
-function CloseUpPoints({
-  terrain,
+function CloseUpLand({
+  land,
   shown,
   reducedMotion,
   fade,
 }: {
-  terrain: Terrain
+  land: LandShape
   shown: boolean
   reducedMotion: boolean
-  fade: { crossfade: CloseUpCrossfade; reveal: { as: 'reveal'; crossfade: CloseUpCrossfade } }
+  fade: CloseUpFade
 }) {
-  const { crossfade } = fade
   useEffect(() => {
-    crossfade.set(0)
-    crossfade.cover(sceneBox(terrain.header.extent, terrain.header.origin))
-    return () => crossfade.set(0)
-  }, [terrain, crossfade])
+    fade.reset()
+    return () => fade.reset()
+  }, [fade])
 
-  useFrame((_state, delta) => {
-    const seconds = shown ? FADE_IN_SECONDS * (reducedMotion ? 0.25 : 1) : FADE_OUT_SECONDS
-    const step = Math.min(delta, 0.05) / seconds
-    crossfade.set(crossfade.value + (shown ? step : -step))
-  })
+  useFrame((_state, delta) => fade.step(delta, { shown, reducedMotion }))
 
   return (
-    <TerrainPoints
-      terrain={terrain}
-      paper={PAPER_SRGB}
+    <LandLayer
+      land={land}
       edgeFade={CLOSE_UP_EDGE_FADE}
-      fade={fade.reveal}
+      glowWidth={CLOSE_UP_GLOW_WIDTH}
+      glowOpacity={CLOSE_UP_GLOW_OPACITY}
+      fade={fade.uniform}
     />
   )
 }
@@ -216,7 +214,7 @@ function CameraRig({
   onViewEvent,
   reducedMotion,
   veilRef,
-  crossfade,
+  closeUpFade,
   meshesRef,
   coverRef,
 }: {
@@ -224,7 +222,7 @@ function CameraRig({
   onViewEvent: (event: ViewEvent) => void
   reducedMotion: boolean
   veilRef: RefObject<HTMLElement | null>
-  crossfade: CloseUpCrossfade
+  closeUpFade: CloseUpFade
   meshesRef: RefObject<readonly InstancedMesh[] | null>
   coverRef: RefObject<HTMLElement | null> | null
 }) {
@@ -338,11 +336,12 @@ function CameraRig({
     }
 
     const distance = lens.position.distanceTo(controls.target)
-    // Closer in, the prototype pushed the fog out: it lerps there as the Close-up fades in.
-    const close = crossfade.value
+    // The far map fades into the sea's mist. Closer in, the prototype pushed the fog out: it
+    // lerps there as the Close-up fades in.
+    const close = closeUpFade.value
     if (scene.fog instanceof Fog) {
-      scene.fog.near = distance * (1 + 0.6 * close)
-      scene.fog.far = distance * (4.5 + 2.5 * close)
+      scene.fog.near = distance * (0.9 + 0.7 * close)
+      scene.fog.far = distance * (2.2 + 4.8 * close)
     }
     lens.near = Math.max(10, distance * 0.01)
     lens.far = distance * 12 + 50_000

@@ -9,20 +9,13 @@
   touch-action: none;
 }
 
-/* What a reduced-motion flight fades the screen to: the paper (scene/paper.ts). The scene sets its opacity. */
+/* What a reduced-motion flight fades the screen to: the sea, Perron's map water (the scene's SEA in
+   scene/colours.ts mirrors it). The scene sets its opacity. */
 .veil {
   position: absolute;
+  background: var(--perron-color-map-water);
   inset: 0;
   opacity: 0;
-  pointer-events: none;
-}
-
-.loading {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  padding-inline: var(--perron-space-200);
   pointer-events: none;
 }
 
@@ -41,11 +34,40 @@
   pointer-events: auto;
 }
 
-.picker {
-  inline-size: min(16rem, 100%);
+.controls > .topBar {
+  justify-self: stretch;
 }
 
-/* The Feed Notice sits at the bottom, above the credits and clear of the picker and Close-up panel.
+/* The top bar: the app's name, the Strait buttons and search on one glass panel, wrapping onto
+   more rows where the screen is narrow. */
+.topBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--perron-space-200) var(--perron-space-300);
+  padding: var(--perron-space-200) var(--perron-space-300);
+}
+
+.title {
+  margin: 0;
+  color: var(--perron-color-text-primary);
+  white-space: nowrap;
+}
+
+.count {
+  white-space: nowrap;
+}
+
+.straits {
+  margin-inline-start: auto;
+}
+
+/* 18rem: Perron has no size token near a search field's width. */
+.search {
+  inline-size: min(18rem, 100%);
+}
+
+/* The Feed Notice sits at the bottom, above the credits and clear of the top bar and Close-up panel.
    The 3rem (and the phone's 4.5rem) clear the credit line: Perron has no token for that height. */
 .notice {
   position: absolute;
@@ -57,7 +79,7 @@
   pointer-events: none;
 }
 
-/* On a phone (PHONE_VIEWPORT in terrain/overview-file.ts) the credit line wraps to two or three
+/* On a phone (PHONE_VIEWPORT in view/usePhoneViewport.ts) the credit line wraps to two or three
    lines, so the notice sits higher, clear of it. Raw sizes: a media query can't read a custom
    property, and this one must match PHONE_VIEWPORT, not Perron's phone breakpoint. */
 @media (max-width: 600px), (max-height: 500px) {

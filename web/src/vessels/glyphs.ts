@@ -3,8 +3,10 @@ import {
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
+  Color,
   CylinderGeometry,
   ExtrudeGeometry,
+  SRGBColorSpace,
   Shape,
 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -15,16 +17,18 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
  * bridge. Each glyph is one metre bow to stern, bow toward scene north (-z), keel at y = 0, so
  * the Vessel Layer scales it by the length to draw and turns it by `glyphYaw`.
  *
- * The scene has no lights (its points are unlit beads), so each face is shaded into its vertex
- * colours by which way it faces: decks light, sides darker, the sides facing away darker still.
+ * The scene has no lights, so each face carries its final colour in its vertex colours, shaded by
+ * which way it faces, lit from above and the north-west as in design B: decks in the Vessel
+ * Class's own colour, the north and west sides a darker shade of it, the south and east sides
+ * darker still. The material stays white, so nothing washes the colour out.
  */
 
-/** Each Vessel Class's glyph colour, multiplied with the face shading. */
+/** Each Vessel Class's glyph colour, design B's (GLOSSARY.md), as the decks show it on screen. */
 export const GLYPH_COLOUR: Record<VesselClass, string> = {
-  cargo: '#2d6b86',
-  tanker: '#9a4a2c',
-  passenger: '#c8901e',
-  other: '#5b6670',
+  cargo: '#5b8cf0',
+  tanker: '#e59a2e',
+  passenger: '#ee6a3e',
+  other: '#9aa6ae',
 }
 
 /** The glyph's beam, as a share of its one-metre length. */
@@ -37,7 +41,7 @@ export function glyphGeometry(vesselClass: VesselClass): BufferGeometry {
   const merged = mergeGeometries(parts.map((part) => part.toNonIndexed()))
   for (const part of parts) part.dispose()
   if (!merged) throw new Error(`No glyph for ${vesselClass}`)
-  shadeFaces(merged)
+  shadeFaces(merged, GLYPH_COLOUR[vesselClass])
   merged.computeBoundingSphere()
   return merged
 }
@@ -105,16 +109,23 @@ const DECK: Record<VesselClass, () => BufferGeometry[]> = {
   other: () => [block(BEAM * 0.6, 0.07, 0.18, 0.05)],
 }
 
-/** Writes a vertex colour per face from its normal: lit from above and the south-west. */
-function shadeFaces(geometry: BufferGeometry): void {
+/**
+ * Writes each face's colour into its vertex colours: `colour` (sRGB) scaled by how much light the
+ * face catches, from above and the north-west (scene west is -x, north is -z). Scaling the sRGB
+ * channels keeps the hue; three reads vertex colours as linear, so they are stored converted.
+ */
+function shadeFaces(geometry: BufferGeometry, colour: string): void {
   geometry.computeVertexNormals()
   const normals = geometry.getAttribute('normal')
+  const base = new Color(colour).convertLinearToSRGB()
+  const shaded = new Color()
   const colours = new Float32Array(normals.count * 3)
   for (let i = 0; i < normals.count; i++) {
     const up = normals.getY(i)
-    const side = -0.5 * normals.getX(i) + 0.5 * normals.getZ(i)
-    const light = Math.min(1, Math.max(0.35, 0.62 + 0.38 * up + 0.18 * side))
-    colours.set([light, light, light], i * 3)
+    const side = -0.5 * normals.getX(i) - 0.5 * normals.getZ(i)
+    const light = Math.min(1, Math.max(0.42, 0.62 + 0.38 * up + 0.16 * side))
+    shaded.setRGB(base.r * light, base.g * light, base.b * light, SRGBColorSpace)
+    colours.set([shaded.r, shaded.g, shaded.b], i * 3)
   }
   geometry.setAttribute('color', new BufferAttribute(colours, 3))
 }

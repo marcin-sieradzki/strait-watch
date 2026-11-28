@@ -1,0 +1,19 @@
+.layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Placed by the scene each frame; hidden until it has been. A halo in the sea's colour keeps the
+   name readable over land and water alike. */
+.label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+  text-shadow: 0 0 var(--perron-space-100) var(--perron-color-map-water);
+}

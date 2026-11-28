@@ -1,6 +1,6 @@
 # Strait Watch
 
-A live view of ship traffic in Danish waters, built from what ships broadcast over AIS and drawn over a point-cloud model of the coast.
+A live view of ship traffic in Danish waters, built from what ships broadcast over AIS and drawn over a flat map of the coast.
 
 ## Ships and their data
 
@@ -43,7 +43,7 @@ The sea covered by the Overview: Skagerrak, Kattegat, the Belts, Øresund and th
 _Avoid_: Bounding box, region, Danish waters (in code)
 
 **Overview**:
-The point-cloud view of the whole Watch Area that the app opens on.
+The flat-map view of the whole Watch Area that the app opens on: land as flat shapes on a dark sea, tilted to a misty horizon.
 _Avoid_: Map, world view
 
 **Strait**:
@@ -51,7 +51,7 @@ One of a fixed, curated set of narrow waters (Øresund, Storebælt, Lillebælt, 
 _Avoid_: Zone, area, region
 
 **Close-up**:
-The high-detail point-cloud view of one Strait that the camera flies into when a Vessel there is picked.
+The high-detail view of one Strait that the camera flies into when a Vessel there is picked: its fine flat land (harbours, piers, small islands) fades in over the Overview's.
 _Avoid_: Zoom, detail view, inset
 
 ## The worker

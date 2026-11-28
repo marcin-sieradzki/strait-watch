@@ -1,10 +1,10 @@
 # Strait Watch
 
-A live 3D view of ship traffic in Danish waters. A stippled point-cloud overview of the Danish coast shows every ship that AIS currently reports there; clicking a ship flies the camera into a close-up of its strait. A portfolio demo, in the style of Perron, Mylder and the FSD simulator.
+A live 3D view of ship traffic in Danish waters. A flat, dark map of the Danish coast, tilted to a misty horizon, shows every ship that AIS currently reports there as a small 3D model; clicking a ship flies the camera into a close-up of its strait. A portfolio demo, in the style of Perron, Mylder and the FSD simulator.
 
 - Vocabulary: [GLOSSARY.md](GLOSSARY.md)
 - Decisions: [docs/adr/](docs/adr/)
-- Specs: issues #1 (terrain, Overview and Close-ups), #2 (live feed worker) and #3 (Vessels in the scene). Their tickets are sub-issues.
+- Specs: issues #1 (Overview and Close-ups, first as a point cloud), #2 (live feed worker), #3 (Vessels in the scene) and #24 (the flat map). Their tickets are sub-issues.
 - Prototype this grows from: home-repo PR 5 (`prototypes/`), a plain Three.js overview of Danish waters with four strait close-ups.
 
 ## Settled (grill-with-docs, 2026-11-28)
@@ -12,25 +12,26 @@ A live 3D view of ship traffic in Danish waters. A stippled point-cloud overview
 - A portfolio demo: free tiers, best-effort uptime, no accounts.
 - Its own repo, `marcin-sieradzki/strait-watch`, cloned under home-repo's `repos/`.
 - Out of scope for now: the AI chat.
-- One repo with npm workspaces: `web` (Next.js), `worker` (aisstream to SSE), `bake` (terrain script) and a shared `ais` package with the message and Vessel types.
+- One repo with npm workspaces: `web` (Next.js), `worker` (aisstream to SSE), `bake` (land script) and a shared `ais` package with the message and Vessel types.
 - The worker subscribes with the Watch Area as aisstream's server-side box filter, and only to Class A and Class B Position Reports and the two static-data messages (no base stations, aids to navigation or SAR aircraft).
 - A Vessel goes Stale after 10 minutes without a Position Report and is removed after 30.
 - Web app on Vercel at `strait-watch.marcinsieradzki.com`.
-- Vessels are drawn as one instanced low-poly glyph per Vessel Class, in the style of the 3D ship glyphs from design A. They are enlarged in the Overview, shown at true length in a Close-up, and get a short wake whose length follows speed.
+- Vessels are drawn as one instanced low-poly glyph per Vessel Class, in the style of the 3D ship glyphs from design A. They are enlarged in the Overview (at least 14 px long) and in a Close-up (at least 20 px), and get a short wake whose length follows speed.
 - Between Position Reports a Vessel glides along its course and speed (dead reckoning), capped at 60 seconds, and eases to the real position when the next report lands.
 - Clicking a Vessel in a Strait flies to that Close-up and opens the Vessel Card. Clicking one outside every Strait centres the Overview on it and opens the card. Esc, a Back button or zooming out returns to the Overview.
 - Search by name or MMSI picks a Vessel as if it were clicked. No type filters or lists in v1.
 - The worker exposes `/health` with the age of its last aisstream message. The web app shows a Perron notice, "Live feed delayed", when the stream is quiet for more than 60 seconds or SSE drops, and reconnects on its own.
 - Work is done when `npm run check` passes (types, lint, unit tests). Vercel deploys `web` from main, and a GitHub Action runs `fly deploy` for the worker when `worker/` or `ais/` change on main. Playwright runs on Marcin's computer.
-- A credit line is always visible: "AIS: aisstream.io · Map © OpenStreetMap contributors · Elevation: AWS Terrain Tiles" (OSM's ODbL requires it).
-- Phones are supported in v1: a thinner Overview cloud (about a quarter of the points) and the Vessel card as a bottom sheet.
+- A credit line is always visible: "AIS: aisstream.io · Map © OpenStreetMap contributors" (OSM's ODbL requires it).
+- A top bar holds the count of Vessels reporting, the Strait buttons (Overview, Øresund, Storebælt, Lillebælt, Skagen; Perron's SegmentedControl, the current one pressed) and the search; on a phone the Strait buttons are Perron's Select. The whole app takes Perron's dark theme (spec #24).
+- Phones are supported in v1: the same flat map, and the Vessel card as a bottom sheet.
 
 ## Repo layout and scripts
 
 Node 22 (`.nvmrc`). npm workspaces, each with its own `typecheck` and `test` scripts that the root runs:
 
-- `ais`: the shared geo module (`ais/src/geo.ts`: UTM 32N projection, scene origin, Watch Area and Strait registry), the terrain file format (`ais/src/terrain-file.ts`) and the worker's wire format (`ais/src/wire.ts`: the Vessel record and the `snapshot` and `batch` events).
-- `bake`: the terrain bake. It samples DEM heights from AWS Terrain Tiles and land against sea from OSM land polygons (osmdata.openstreetmap.de's split land polygons), caches both in `.cache/bake` (gitignored; the land polygons are about 1 GB unpacked) and writes quantised, gzip-compressed point clouds to `web/public/terrain` (format: `ais/src/terrain-file.ts`). What it bakes: `bake/src/terrain-files.ts`.
+- `ais`: the shared geo module (`ais/src/geo.ts`: UTM 32N projection, scene origin, Watch Area and Strait registry), the Land Shape file format (`ais/src/land-shape-file.ts`) and the worker's wire format (`ais/src/wire.ts`: the Vessel record and the `snapshot` and `batch` events).
+- `bake`: the land bake (ADR 0012). It reads OSM land polygons (osmdata.openstreetmap.de's split land polygons, cached in `.cache/bake`, gitignored, about 1 GB unpacked), clips, unions, simplifies and triangulates them with `polygon-clipping` and `earcut`, and writes gzip-compressed Land Shape files to `web/public/land` (format: `ais/src/land-shape-file.ts`). What it bakes: `bake/src/land-files.ts` (the Overview reaches about 150 km past the Watch Area on every side, and the web app fades its land out across that margin, so its cut never shows). Until the land is baked, the web app draws the sea alone, and a Close-up whose file is missing shows the Overview's land alone. The web app decodes each file on the main thread as it arrives (`web/src/land`): it is a ready triangle mesh, so there is no work worth a Web Worker.
 - `web`: the Next.js app. Its Feed Client (`web/src/feed`) reads the worker's SSE stream from `NEXT_PUBLIC_FEED_URL` into a Vessel Store; with the variable unset a production build reads the live worker at `https://strait-watch-worker.fly.dev`, while `npm run dev` reads nothing (`npm run dev:local` sets the variable to its local worker). The Vessel Layer (`web/src/vessels`) draws the store as one instanced mesh per Vessel Class.
 - `worker`: the live feed worker (spec #2). It feeds a Vessel Registry from aisstream when `AISSTREAM_API_KEY` is set, and otherwise replays a Capture, and streams it over SSE at `GET /events`; `GET /health` always answers 200 with `lastMessageAgeMs`, `vessels` and `clients`. Past `MAX_CLIENTS` browsers (default 500), `/events` answers 503. Logs are JSON lines on stdout. Run it locally with `npm run dev:worker` (no API key; `CAPTURE`, `SPEED`, `LOOP` and `PORT` env vars pick the Capture, the replay speed, whether it loops (default on, `LOOP=0` plays once) and the port, default 8080). To record a Capture, copy `worker/.env.example` to `worker/.env` (gitignored), put `AISSTREAM_API_KEY=<key>` in it, then run `npm run record --workspace worker -- --minutes 10 --out src/fixtures/watch-area.ndjson`. `dev:worker` and `record` load `worker/.env` when it exists. With `NODE_ENV=production` (as on Fly.io) and no key, the worker exits instead of replaying a Capture. With `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` set, it saves the registry to Redis every 30 seconds and loads it on start (ADR 0008), under `WARM_START_KEY` (default `strait-watch:registry`); without them the warm start is off.
 
@@ -40,7 +41,7 @@ Node 22 (`.nvmrc`). npm workspaces, each with its own `typecheck` and `test` scr
 | `npm run dev:worker` | Runs the worker locally, replaying a Capture.                                                                                                                                                                                                |
 | `npm run dev:local`  | Runs the web app against a local worker replaying the committed Capture of the Watch Area, with no API key (`FEED_PORT`, `SPEED`).                                                                                                           |
 | `npm run build`      | Builds the web app for production.                                                                                                                                                                                                           |
-| `npm run bake`       | Re-bakes the terrain files; prints each size, fails past 25 MB.                                                                                                                                                                              |
+| `npm run bake`       | Re-bakes the land files; prints each size, fails past 25 MB.                                                                                                                                                                                 |
 | `npm run check`      | Types, lint, format check and unit tests in every workspace: the bar.                                                                                                                                                                        |
 | `npm run test:e2e`   | Playwright journeys in `web/e2e` on the production build; on Marcin's computer, after a bake (first run: `npx playwright install chromium`). Pass Playwright flags through the workspace: `npm run test:e2e --workspace web -- --trace off`. |
 

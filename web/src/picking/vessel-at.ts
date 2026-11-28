@@ -1,4 +1,4 @@
-import type { Mmsi } from '@strait-watch/ais'
+import type { Mmsi, VesselClass } from '@strait-watch/ais'
 import { Matrix4, Quaternion, Vector3 } from 'three'
 import type { Camera, InstancedMesh, Intersection, Object3D, Raycaster } from 'three'
 import type { VesselMeshData } from '../vessels/vessel-meshes.ts'
@@ -79,18 +79,23 @@ export function vesselNear(
 }
 
 /**
- * Where the Vessel Layer last drew this Vessel's glyph (scene metres, written into `out`) and its
- * drawn length in metres, or null when it isn't drawn. Read from the instance matrices, so it
- * follows the drawn pose, not the last report.
+ * Where the Vessel Layer last drew this Vessel's glyph (scene metres, written into `out`), its
+ * drawn length in metres and its Vessel Class, or null when it isn't drawn. Read from the instance
+ * matrices, so it follows the drawn pose, not the last report.
  */
-export function drawnAt(meshes: readonly InstancedMesh[], mmsi: Mmsi, out: Vector3): number | null {
+export function drawnAt(
+  meshes: readonly InstancedMesh[],
+  mmsi: Mmsi,
+  out: Vector3,
+): { length: number; vesselClass: VesselClass } | null {
   for (const mesh of meshes) {
-    const index = (mesh.userData as VesselMeshData).mmsis.indexOf(mmsi)
+    const { mmsis, vesselClass } = mesh.userData as VesselMeshData
+    const index = mmsis.indexOf(mmsi)
     if (index === -1 || index >= mesh.count) continue
     mesh.getMatrixAt(index, matrix)
     matrix.decompose(out, rotation, scale)
     // z runs bow to stern; x may be widened for an Overview glyph (glyphScale).
-    return scale.z
+    return { length: scale.z, vesselClass }
   }
   return null
 }

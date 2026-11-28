@@ -1,72 +1,46 @@
 /**
- * Tiny source fixtures for the bake's tests, written into a source cache the way the bake leaves
- * downloads there, so a test bakes with no network: Terrarium DEM tiles and a land-polygon
- * shapefile, in the formats AWS Terrain Tiles and osmdata.openstreetmap.de publish.
+ * A tiny source fixture for the bake's tests, written into a source cache the way the bake leaves
+ * its download there, so a test bakes with no network: a land-polygon shapefile, in the format
+ * osmdata.openstreetmap.de publishes.
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { PNG } from 'pngjs'
 
-const TILE = 256
-
-/**
- * Writes every Terrarium tile at `zoom` that covers the lat/lon box, with heights from
- * `heightAt(lat, lon)` at each pixel's centre. Terrarium: metres = R * 256 + G + B / 256 - 32768.
- */
-export function writeDemTiles(
-  cacheDir: string,
-  zoom: number,
-  box: { south: number; west: number; north: number; east: number },
-  heightAt: (lat: number, lon: number) => number,
-): void {
-  const n = 2 ** zoom
-  const tileX = (lon: number) => Math.floor(((lon + 180) / 360) * n)
-  const tileY = (lat: number) =>
-    Math.floor(((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * n)
-  for (let ty = tileY(box.north); ty <= tileY(box.south); ty++) {
-    for (let tx = tileX(box.west); tx <= tileX(box.east); tx++) {
-      const png = new PNG({ width: TILE, height: TILE })
-      for (let py = 0; py < TILE; py++) {
-        const mercY = (ty + (py + 0.5) / TILE) / n
-        const lat = (Math.atan(Math.sinh(Math.PI * (1 - 2 * mercY))) * 180) / Math.PI
-        for (let px = 0; px < TILE; px++) {
-          const lon = ((tx + (px + 0.5) / TILE) / n) * 360 - 180
-          const v = heightAt(lat, lon) + 32768
-          const i = (py * TILE + px) * 4
-          png.data[i] = Math.floor(v / 256)
-          png.data[i + 1] = Math.floor(v) % 256
-          png.data[i + 2] = Math.floor((v - Math.floor(v)) * 256)
-          png.data[i + 3] = 255
-        }
-      }
-      const dir = join(cacheDir, 'terrarium', String(zoom), String(tx))
-      mkdirSync(dir, { recursive: true })
-      writeFileSync(join(dir, `${ty}.png`), PNG.sync.write(png))
-    }
-  }
-}
+/** A closed ring of lon/lat pairs, its first point not repeated at the end. */
+export type Ring = [number, number][]
 
 /**
- * Writes a land-polygon shapefile (ESRI Shapefile, polygon records, lon/lat) holding one polygon
- * per ring, where osmdata's split land polygons unpack.
+ * Writes a land-polygon shapefile (ESRI Shapefile, polygon records, lon/lat), where osmdata's split
+ * land polygons unpack: one record per polygon, its outer ring first and then its holes, wound as
+ * shapefiles wind them (outer rings clockwise, holes anticlockwise), whatever order they are given in.
  */
-export function writeLandPolygons(cacheDir: string, rings: [number, number][][]): void {
-  const records = rings.map((ring, i) => {
-    const closed = [...ring, ring[0]!]
-    const content = Buffer.alloc(44 + 4 + closed.length * 16)
+export function writeLandPolygons(cacheDir: string, polygons: Ring[][]): void {
+  const records = polygons.map((rings, i) => {
+    const parts = rings.map((ring, k) => {
+      const clockwise = signedArea(ring) < 0
+      const wound = clockwise === (k === 0) ? ring : [...ring].reverse()
+      return [...wound, wound[0]!]
+    })
+    const points = parts.flat()
+    const content = Buffer.alloc(44 + parts.length * 4 + points.length * 16)
     content.writeInt32LE(5, 0)
-    const lons = closed.map(([lon]) => lon)
-    const lats = closed.map(([, lat]) => lat)
+    const lons = points.map(([lon]) => lon)
+    const lats = points.map(([, lat]) => lat)
     content.writeDoubleLE(Math.min(...lons), 4)
     content.writeDoubleLE(Math.min(...lats), 12)
     content.writeDoubleLE(Math.max(...lons), 20)
     content.writeDoubleLE(Math.max(...lats), 28)
-    content.writeInt32LE(1, 36)
-    content.writeInt32LE(closed.length, 40)
-    content.writeInt32LE(0, 44)
-    closed.forEach(([lon, lat], k) => {
-      content.writeDoubleLE(lon, 48 + k * 16)
-      content.writeDoubleLE(lat, 56 + k * 16)
+    content.writeInt32LE(parts.length, 36)
+    content.writeInt32LE(points.length, 40)
+    let start = 0
+    parts.forEach((part, p) => {
+      content.writeInt32LE(start, 44 + p * 4)
+      start += part.length
+    })
+    const pointsAt = 44 + parts.length * 4
+    points.forEach(([lon, lat], k) => {
+      content.writeDoubleLE(lon, pointsAt + k * 16)
+      content.writeDoubleLE(lat, pointsAt + k * 16 + 8)
     })
     const header = Buffer.alloc(8)
     header.writeInt32BE(i + 1, 0)
@@ -82,4 +56,15 @@ export function writeLandPolygons(cacheDir: string, rings: [number, number][][])
   const dir = join(cacheDir, 'land-polygons-split-4326')
   mkdirSync(dir, { recursive: true })
   writeFileSync(join(dir, 'land_polygons.shp'), Buffer.concat([header, body]))
+}
+
+/** Twice a ring's signed area: positive when it winds anticlockwise. */
+function signedArea(ring: Ring): number {
+  let sum = 0
+  for (let k = 0; k < ring.length; k++) {
+    const [ax, ay] = ring[k]!
+    const [bx, by] = ring[(k + 1) % ring.length]!
+    sum += ax * by - bx * ay
+  }
+  return sum
 }

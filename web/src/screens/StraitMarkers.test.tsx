@@ -1,5 +1,5 @@
 import { PerronProvider } from '@mylder/perron'
-import type { StraitId } from '@strait-watch/ais'
+import { STRAITS, type StraitId } from '@strait-watch/ais'
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -47,5 +47,14 @@ describe('the Strait markers', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Fly into Storebælt' }))
     await user.keyboard('{Enter}')
     expect(onPick).toHaveBeenCalledExactlyOnceWith('storebaelt')
+  })
+
+  it('each sit on the plate the scene moves over their own Strait', () => {
+    const { markersRef } = renderMarkers()
+    place(markersRef)
+    for (const { id, name } of STRAITS) {
+      const button = screen.getByRole('button', { name: `Fly into ${name}` })
+      expect(markersRef.current.get(id)?.contains(button)).toBe(true)
+    }
   })
 })

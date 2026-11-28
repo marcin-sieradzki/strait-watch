@@ -5,8 +5,6 @@ import { devices, expect, test, type Page } from '@playwright/test'
 const { defaultBrowserType: _, ...pixel } = devices['Pixel 7']
 test.use(pixel)
 
-const LOAD = { timeout: 60_000 }
-
 /**
  * Taps in rings out from Øresund's marker (skipping the marker itself) until a tap opens a Vessel
  * Card. A finger has no hover, so each tap is a guess; the hit radius makes a near miss count.
@@ -44,7 +42,6 @@ test('on a phone, a tap near a Vessel opens its Card as a labelled bottom sheet'
   await page.goto('/')
   const view = page.locator('[data-view]')
   await expect(view).toHaveAttribute('data-view', 'overview')
-  await expect(page.getByRole('progressbar', { name: 'Loading the coast' })).toBeHidden(LOAD)
 
   // Vessels arrive with the stream's snapshot; until then no tap opens a Card.
   await expect
