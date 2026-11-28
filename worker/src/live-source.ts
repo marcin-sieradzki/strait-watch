@@ -1,7 +1,6 @@
 import WebSocket from 'ws'
 import { WATCH_AREA } from '@strait-watch/ais'
-import { AIS_MESSAGE_TYPES, parseAisstreamMessage, type DropReason } from './aisstream.ts'
-import { droppedEntry } from './capture.ts'
+import { AIS_MESSAGE_TYPES, isRecord, parseOrLogDrop, type DropReason } from './aisstream.ts'
 import { systemClock, type Clock } from './clock.ts'
 import type { FeedSource } from './feed-source.ts'
 import { jsonLog, type Log } from './log.ts'
@@ -141,7 +140,7 @@ export function aisstreamConnection({
 
 /**
  * A Feed Source on the live aisstream feed: aisstreamConnection's messages through
- * parseAisstreamMessage. Each raw message that yields nothing is logged as `message-dropped` with
+ * parseOrLogDrop. Each raw message that yields nothing is logged as `message-dropped` with
  * its reason, as a Capture replay does, and once a minute a tally of messages and drops.
  */
 export function liveSource(options: ConnectionOptions): FeedSource {
@@ -164,13 +163,7 @@ export function liveSource(options: ConnectionOptions): FeedSource {
       connection.start((raw) => {
         received++
         onReceived()
-        let reason: DropReason | null = null
-        const messages = parseAisstreamMessage(raw, (why) => {
-          reason = why
-          onDrop(why)
-        })
-        if (messages.length === 0) log({ ...droppedEntry(raw), reason })
-        for (const message of messages) onMessage(message)
+        for (const message of parseOrLogDrop(raw, log, onDrop)) onMessage(message)
       })
     },
     stop() {
@@ -202,8 +195,4 @@ function rawDataToText(data: WebSocket.RawData): string {
   if (Array.isArray(data)) return Buffer.concat(data).toString('utf8')
   if (Buffer.isBuffer(data)) return data.toString('utf8')
   return Buffer.from(data).toString('utf8')
-}
-
-function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null
 }

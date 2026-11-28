@@ -361,7 +361,7 @@ describe('logs', () => {
     stream.close()
   })
 
-  it('record each feed message that is dropped as invalid', async () => {
+  it('logs each feed message that is dropped, with why', async () => {
     const outside = {
       MessageType: 'PositionReport',
       MetaData: { MMSI: 219000009 },
@@ -375,6 +375,7 @@ describe('logs', () => {
       event: 'message-dropped',
       messageType: 'PositionReport',
       mmsi: 219000009,
+      reason: 'outside-watch-area',
     })
   })
 })

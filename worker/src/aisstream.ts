@@ -1,5 +1,6 @@
 import { isInWatchArea } from '@strait-watch/ais'
 import type { AisMessage, TransponderFacts } from './feed-source.ts'
+import type { Log } from './log.ts'
 
 /** Why parseAisstreamMessage dropped a message, or part of one. */
 export type DropReason =
@@ -15,7 +16,7 @@ export type DropReason =
   /** A Position Report faster than MAX_SOG_KNOTS. */
   | 'impossible-speed'
 
-/** No ship in the Watch Area goes faster; the fastest ferries make about 40 knots. */
+/** No Vessel in the Watch Area goes faster; the fastest ferries make about 40 knots. */
 export const MAX_SOG_KNOTS = 60
 
 /**
@@ -111,6 +112,36 @@ export function parseAisstreamMessage(
   }
 }
 
+/**
+ * parseAisstreamMessage for a Feed Source: a raw message that yields nothing is logged as
+ * `message-dropped` with its reason. Every drop, including part of a message, goes to `onDrop`.
+ */
+export function parseOrLogDrop(
+  raw: unknown,
+  log: Log,
+  onDrop: (reason: DropReason) => void = () => {},
+): AisMessage[] {
+  let reason: DropReason | null = null
+  const messages = parseAisstreamMessage(raw, (why) => {
+    reason = why
+    onDrop(why)
+  })
+  if (messages.length === 0) log(droppedEntry(raw, reason))
+  return messages
+}
+
+/** The log entry for a raw aisstream message that yielded nothing: its type, MMSI and why. */
+export function droppedEntry(raw: unknown, reason: DropReason | null) {
+  const r = isRecord(raw) ? raw : {}
+  const meta = isRecord(r.MetaData) ? r.MetaData : {}
+  return {
+    event: 'message-dropped',
+    messageType: typeof r.MessageType === 'string' ? r.MessageType : null,
+    mmsi: typeof meta.MMSI === 'number' ? meta.MMSI : null,
+    reason,
+  }
+}
+
 /** The message types the live subscription asks for, and the only ones parsed. */
 export const AIS_MESSAGE_TYPES = [
   'PositionReport',
@@ -190,6 +221,6 @@ function num(raw: unknown, available: (v: number) => boolean = () => true): numb
   return typeof raw === 'number' && Number.isFinite(raw) && available(raw) ? raw : null
 }
 
-function isRecord(v: unknown): v is Record<string, unknown> {
+export function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null
 }
