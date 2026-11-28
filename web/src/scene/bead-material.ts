@@ -13,7 +13,8 @@ import type { IUniform, PerspectiveCamera } from 'three'
  * The prototype's bead shader (home-repo PR 5), in metres: each point is a sprite shaded as a
  * little sphere, with a soft highlight and a darker rim, sized in world units over view depth.
  * Its grey comes from the `shade` attribute, its size jitters by a hash of its position. Beads
- * fade into the paper with distance (the scene's fog) and towards the edge of their file.
+ * fade into the paper with distance (the scene's fog), and towards the edge of their file they
+ * fade, thin out and sink to the sea, so a file's straight edge never shows as a cliff.
  *
  * A Close-up fades in bead by bead: `uReveal` is the share of its beads drawn, picked by a hash of
  * each bead's position, while the Overview's beads inside the Close-up's box (`uHide`) give way by
@@ -37,20 +38,25 @@ const vertexShader = /* glsl */ `
   void main() {
     // Kept small before the hash, so it stays well inside float precision on any GPU.
     float pick = hash(mod(position.xz, 997.0) * 0.1);
+    // 1 inside the file, falling to 0 at the edge of its extent over uEdgeFade metres.
+    float edge = uEdgeFade > 0.0 ? smoothstep(0.0, uEdgeFade, min(
+      min(position.x - uEdge.x, uEdge.z - position.x),
+      min(position.z - uEdge.y, uEdge.w - position.z)
+    )) : 1.0;
     bool hidden = position.x > uHide.x && position.x < uHide.z
       && position.z > uHide.y && position.z < uHide.w && pick < uHideAmount;
-    if (pick >= uReveal || hidden) {
+    // Towards the edge the beads thin out, so the cut dissolves instead of reading as a block.
+    if (pick >= uReveal || hidden || pick >= edge) {
       gl_PointSize = 0.0;
       gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       return;
     }
-    vec4 mv = modelViewMatrix * vec4(position, 1.0);
+    // ...and the land sinks to the sea, so the cut leaves no cliff.
+    vec3 at = vec3(position.x, position.y * edge, position.z);
+    vec4 mv = modelViewMatrix * vec4(at, 1.0);
     vDist = -mv.z;
     vShade = shade;
-    vEdge = uEdgeFade > 0.0 ? smoothstep(0.0, uEdgeFade, min(
-      min(position.x - uEdge.x, uEdge.z - position.x),
-      min(position.z - uEdge.y, uEdge.w - position.z)
-    )) : 1.0;
+    vEdge = edge;
     float size = 0.8 + 0.3 * hash(position.xz * 0.001);
     gl_PointSize = clamp(size * uSize * uScale / -mv.z, 1.0, 48.0);
     gl_Position = projectionMatrix * mv;
