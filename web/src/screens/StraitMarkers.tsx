@@ -5,8 +5,9 @@ import styles from './StraitMarkers.module.css'
 
 /**
  * A marker on each Strait in the Overview, so visitors see where there is more to fly into: a
- * Perron Button that flies into its Close-up. The scene moves each one over its Strait every frame
- * through `markersRef`, so React never re-renders them as the camera moves.
+ * solid Perron Button, so it reads over the terrain, that flies into its Close-up. The scene moves
+ * each one over its Strait every frame through `markersRef`, so React never re-renders them as the
+ * camera moves.
  */
 export function StraitMarkers({
   className,
@@ -23,7 +24,7 @@ export function StraitMarkers({
         <Button
           key={id}
           className={styles.marker}
-          variant="outline"
+          variant="solid"
           size="small"
           aria-label={`Fly into ${name}`}
           onClick={() => onPick(id)}
