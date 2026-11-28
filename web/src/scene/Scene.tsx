@@ -3,6 +3,7 @@
 import {
   STRAITS,
   WATCH_AREA,
+  boxCentre,
   straitById,
   toScene,
   type LandShape,
@@ -48,7 +49,8 @@ import { RENDER_ORDER } from './render-order.ts'
 import { seaLevelPoint } from './space.ts'
 
 const { minX, minY, maxX, maxY } = WATCH_AREA.utm
-const centre = toScene((minX + maxX) / 2, (minY + maxY) / 2)
+const middle = boxCentre(WATCH_AREA.utm)
+const centre = toScene(middle.x, middle.y)
 const SEA_CENTRE = seaLevelPoint(centre.x, centre.y).toArray()
 /** The sea reaches far past the Watch Area, so its edge is lost in the fog from any allowed view. */
 const SEA_SIZE: [number, number] = [(maxX - minX) * 20, (maxY - minY) * 20]

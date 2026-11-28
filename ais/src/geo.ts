@@ -15,6 +15,43 @@ export type LatLon = { lat: number; lon: number }
 /** An axis-aligned box in UTM 32N metres. */
 export type UtmBox = { minX: number; minY: number; maxX: number; maxY: number }
 
+/** A box of latitudes and longitudes, in degrees. */
+export type LatLonBox = { south: number; west: number; north: number; east: number }
+
+// Boxes: every test counts the edges as inside, so boxes that only touch meet.
+
+/** Whether `p` lies inside `box`, edges included. */
+export function boxContains(box: UtmBox, p: Utm): boolean {
+  return p.x >= box.minX && p.x <= box.maxX && p.y >= box.minY && p.y <= box.maxY
+}
+
+/** Whether two boxes overlap or touch. */
+export function boxesMeet(a: UtmBox, b: UtmBox): boolean {
+  return a.minX <= b.maxX && a.maxX >= b.minX && a.minY <= b.maxY && a.maxY >= b.minY
+}
+
+/** The point halfway along each axis of `box`. */
+export function boxCentre(box: UtmBox): Utm {
+  return { x: (box.minX + box.maxX) / 2, y: (box.minY + box.maxY) / 2 }
+}
+
+/** The smallest box holding every point (an inside-out, infinite box when there are none). */
+export function boxAround(points: Iterable<Utm>): UtmBox {
+  const box = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity }
+  for (const { x, y } of points) {
+    box.minX = Math.min(box.minX, x)
+    box.minY = Math.min(box.minY, y)
+    box.maxX = Math.max(box.maxX, x)
+    box.maxY = Math.max(box.maxY, y)
+  }
+  return box
+}
+
+/** Whether two lat/lon boxes overlap or touch. */
+export function latLonBoxesMeet(a: LatLonBox, b: LatLonBox): boolean {
+  return a.west <= b.east && a.east >= b.west && a.south <= b.north && a.north >= b.south
+}
+
 // GRS80, the ETRS89 ellipsoid, and the UTM zone 32 constants.
 const A_AXIS = 6_378_137
 const FLATTENING = 1 / 298.257222101
@@ -87,18 +124,14 @@ export function fromUtm(x: number, y: number): LatLon {
  * The Watch Area: Skagerrak, Kattegat, the Belts, Øresund and the western Baltic with Bornholm.
  * `utm` is the smallest metre box that holds the whole lat/lon box.
  */
-export const WATCH_AREA: {
-  latLon: { south: number; west: number; north: number; east: number }
-  utm: UtmBox
-} = (() => {
+export const WATCH_AREA: { latLon: LatLonBox; utm: UtmBox } = (() => {
   const latLon = { south: 54.4, west: 7.5, north: 58.0, east: 15.3 }
   return { latLon, utm: boundsOfLatLonBox(latLon) }
 })()
 
-/** Whether a lat/lon lies inside the Watch Area. */
+/** Whether a lat/lon lies inside the Watch Area, edges included. */
 export function isInWatchArea(lat: number, lon: number): boolean {
-  const { south, west, north, east } = WATCH_AREA.latLon
-  return lat >= south && lat <= north && lon >= west && lon <= east
+  return latLonBoxesMeet(WATCH_AREA.latLon, { south: lat, west: lon, north: lat, east: lon })
 }
 
 /**
@@ -161,36 +194,17 @@ export function straitById(id: StraitId): Strait {
 }
 
 /** The metre box holding a lat/lon box, found by sampling its edges (they curve in UTM). */
-function boundsOfLatLonBox(box: {
-  south: number
-  west: number
-  north: number
-  east: number
-}): UtmBox {
+function boundsOfLatLonBox(box: LatLonBox): UtmBox {
   const { south, west, north, east } = box
-  let minX = Infinity
-  let minY = Infinity
-  let maxX = -Infinity
-  let maxY = -Infinity
+  const edgePoints: Utm[] = []
   const steps = 200
   for (let i = 0; i <= steps; i++) {
     const f = i / steps
     const lon = west + f * (east - west)
     const lat = south + f * (north - south)
-    const edgePoints: [number, number][] = [
-      [south, lon],
-      [north, lon],
-      [lat, west],
-      [lat, east],
-    ]
-    for (const [la, lo] of edgePoints) {
-      const { x, y } = toUtm(la, lo)
-      minX = Math.min(minX, x)
-      minY = Math.min(minY, y)
-      maxX = Math.max(maxX, x)
-      maxY = Math.max(maxY, y)
-    }
+    edgePoints.push(toUtm(south, lon), toUtm(north, lon), toUtm(lat, west), toUtm(lat, east))
   }
+  const { minX, minY, maxX, maxY } = boxAround(edgePoints)
   return {
     minX: Math.floor(minX),
     minY: Math.floor(minY),

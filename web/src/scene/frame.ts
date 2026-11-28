@@ -1,4 +1,4 @@
-import { toScene, type UtmBox } from '@strait-watch/ais'
+import { boxCentre, toScene, type UtmBox } from '@strait-watch/ais'
 import { PerspectiveCamera, Vector3 } from 'three'
 import { seaLevelPoint } from './space.ts'
 
@@ -12,7 +12,8 @@ export const FOV = 28
  */
 export function framingDistance(box: UtmBox, aspect: number, polar: number, fill: number): number {
   const { minX, minY, maxX, maxY } = box
-  const centre = toScene((minX + maxX) / 2, (minY + maxY) / 2)
+  const middle = boxCentre(box)
+  const centre = toScene(middle.x, middle.y)
   const target = seaLevelPoint(centre.x, centre.y)
   const corners = [
     [minX, minY],

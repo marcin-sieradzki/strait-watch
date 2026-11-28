@@ -6,14 +6,13 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync } from 'node:fs'
 import { open } from 'node:fs/promises'
 import { join } from 'node:path'
+import { latLonBoxesMeet, type LatLonBox } from '@strait-watch/ais'
 
 /** Fetches `url` into the file at `dest`. The bake's only way to the network. */
 export type Download = (url: string, dest: string) => Promise<void>
 
 const LAND_POLYGONS_URL = 'https://osmdata.openstreetmap.de/download/land-polygons-split-4326.zip'
 const LAND_POLYGONS_SHP = join('land-polygons-split-4326', 'land_polygons.shp')
-
-export type LatLonBox = { south: number; west: number; north: number; east: number }
 
 /**
  * A polygon as rings of lon/lat (or, once projected, x, y) pairs: its outer ring, then its holes.
@@ -72,11 +71,13 @@ async function readPolygonShapefile(path: string, box: LatLonBox): Promise<Polyg
       await need(8 + length)
       const record = buffer.subarray(8, 8 + length)
       if (record.readInt32LE(0) === 5) {
-        const west = record.readDoubleLE(4)
-        const south = record.readDoubleLE(12)
-        const east = record.readDoubleLE(20)
-        const north = record.readDoubleLE(28)
-        if (east >= box.west && west <= box.east && north >= box.south && south <= box.north) {
+        const bounds: LatLonBox = {
+          west: record.readDoubleLE(4),
+          south: record.readDoubleLE(12),
+          east: record.readDoubleLE(20),
+          north: record.readDoubleLE(28),
+        }
+        if (latLonBoxesMeet(bounds, box)) {
           const parts = record.readInt32LE(36)
           const points = record.readInt32LE(40)
           const pointsAt = 44 + parts * 4

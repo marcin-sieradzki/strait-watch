@@ -8,7 +8,7 @@
  * gives up past about a million sweep events). Simplifying keeps every vertex on a tile's edge, so
  * the land on either side of an edge meets it at the same points and the tiles join without a seam.
  */
-import type { UtmBox } from '@strait-watch/ais'
+import { boxAround, boxesMeet, type UtmBox } from '@strait-watch/ais'
 import earcut from 'earcut'
 import polygonClipping, { type MultiPolygon, type Pair, type Ring } from 'polygon-clipping'
 import type { Polygon } from './sources.ts'
@@ -40,8 +40,8 @@ export function landMesh(polygons: Polygon[], extent: UtmBox, tolerance: number)
     const kept = holes
       .map((hole) => simplifyRing(toPairs(hole), tolerance * PRE_SIMPLIFY))
       .filter((hole) => hole !== null)
-    const box = boxOf(shell)
-    if (meets(box, extent)) pieces.push({ polygon: [shell, ...kept], box })
+    const box = boxAround(shell.map(([x, y]) => ({ x, y })))
+    if (boxesMeet(box, extent)) pieces.push({ polygon: [shell, ...kept], box })
   }
 
   const vertices: number[] = []
@@ -85,7 +85,8 @@ function tileLand(pieces: Piece[], tile: UtmBox, tolerance: number): MultiPolygo
   ]
   const clipped: MultiPolygon = []
   for (const piece of pieces) {
-    if (meets(piece.box, tile)) clipped.push(...polygonClipping.intersection(piece.polygon, [box]))
+    if (boxesMeet(piece.box, tile))
+      clipped.push(...polygonClipping.intersection(piece.polygon, [box]))
   }
   if (clipped.length === 0) return []
 
@@ -108,21 +109,6 @@ function tileLand(pieces: Piece[], tile: UtmBox, tolerance: number): MultiPolygo
   if (simplified.length === 0) return []
   // Simplifying can make a ring cross itself or a neighbour; a second union untangles them.
   return polygonClipping.union(simplified)
-}
-
-function boxOf(ring: Ring): UtmBox {
-  const box = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity }
-  for (const [x, y] of ring) {
-    box.minX = Math.min(box.minX, x)
-    box.minY = Math.min(box.minY, y)
-    box.maxX = Math.max(box.maxX, x)
-    box.maxY = Math.max(box.maxY, y)
-  }
-  return box
-}
-
-function meets(a: UtmBox, b: UtmBox): boolean {
-  return a.minX <= b.maxX && a.maxX >= b.minX && a.minY <= b.maxY && a.maxY >= b.minY
 }
 
 function toPairs(ring: Float64Array): Ring {

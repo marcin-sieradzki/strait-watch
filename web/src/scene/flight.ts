@@ -4,7 +4,7 @@
  * in log space through a peak, so long hops rise and land. With reduced motion a flight is a short
  * fade instead: a veil covers the screen, the camera cuts, the veil lifts.
  */
-import { toScene, type Strait, type UtmBox } from '@strait-watch/ais'
+import { boxCentre, toScene, type Strait, type UtmBox } from '@strait-watch/ais'
 import { MathUtils, Vector3 } from 'three'
 import { framingDistance } from './frame.ts'
 import { overviewCamera } from './overview-camera.ts'
@@ -91,8 +91,7 @@ export function closeUpPose(strait: Strait, aspect: number): CameraPose {
 function middleOf(box: UtmBox): UtmBox {
   const halfWidth = ((box.maxX - box.minX) * CLOSE_UP_FRAMED_SHARE) / 2
   const halfHeight = ((box.maxY - box.minY) * CLOSE_UP_FRAMED_SHARE) / 2
-  const x = (box.minX + box.maxX) / 2
-  const y = (box.minY + box.maxY) / 2
+  const { x, y } = boxCentre(box)
   return { minX: x - halfWidth, minY: y - halfHeight, maxX: x + halfWidth, maxY: y + halfHeight }
 }
 
