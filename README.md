@@ -44,3 +44,18 @@ Node 22 (`.nvmrc`). npm workspaces, each with its own `typecheck` and `test` scr
 ## Deploying
 
 Vercel deploys `web` from main to `strait-watch.marcinsieradzki.com`. The Vercel project's root directory is `web`; Vercel installs the workspaces from the repo root and detects Next.js, so it needs no `vercel.json`.
+
+### Deploying the worker
+
+The worker runs on Fly.io as one 256 MB `shared-cpu-1x` Machine in Stockholm (`arn`) that never stops (ADR 0007), at `https://strait-watch-worker.fly.dev`. `worker/fly.toml` holds its settings and `worker/Dockerfile` builds it from the repo root: `npm run build --workspace worker` bundles the worker and `ais` with esbuild into `worker/dist/main.mjs`. The **Deploy worker** GitHub Action (`.github/workflows/deploy-worker.yml`) runs the `ais` and worker tests and then `fly deploy` on every push to main that touches `worker/`, `ais/`, `package-lock.json` or the workflow itself. `worker/src/deploy-config.test.ts` fails if the Machine count, region, auto-stop, health check or path filters drift.
+
+Always deploy with `--ha=false`: by default `fly deploy` starts two Machines, and two workers would hold two of aisstream's three connections and split the audience. The app name lives only in `worker/fly.toml` (`app = "strait-watch-worker"`); if it is taken, change it there and in the URLs below.
+
+One-time setup, from the repo root on Marcin's computer:
+
+1. `fly apps create strait-watch-worker`
+2. `fly secrets set -a strait-watch-worker AISSTREAM_API_KEY=… UPSTASH_REDIS_REST_URL=… UPSTASH_REDIS_REST_TOKEN=…`. The Upstash values are the FSD simulator's database, which the worker shares under its own key (ADR 0008). The aisstream key exists only as this Fly secret, never in the repo or the web bundle.
+3. `fly deploy . --config worker/fly.toml --dockerfile worker/Dockerfile --remote-only --ha=false`, then check `curl https://strait-watch-worker.fly.dev/health` shows a small `lastMessageAgeMs` and `vessels` over zero. `fly status -a strait-watch-worker` should list exactly one Machine.
+4. `fly tokens create deploy -a strait-watch-worker`, and add the token as the repository's GitHub Actions secret `FLY_API_TOKEN` (`gh secret set FLY_API_TOKEN`).
+
+CORS: the worker allows `https://strait-watch.marcinsieradzki.com`, Vercel previews of the `mylder` team (`strait-watch-*-mylder.vercel.app`; `VERCEL_SCOPE` in `worker/fly.toml`) and `http://localhost:*` (see `worker/src/origins.ts`). The web app reads the worker's URL from `NEXT_PUBLIC_FEED_URL` (spec #3); set it to `https://strait-watch-worker.fly.dev` in the Vercel project for Production and Preview.
