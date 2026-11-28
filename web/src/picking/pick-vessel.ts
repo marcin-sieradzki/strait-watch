@@ -1,7 +1,6 @@
-import type { Mmsi } from '@strait-watch/ais'
+import { straitAt, type Mmsi } from '@strait-watch/ais'
 import type { VesselStore } from '../feed/vessel-store.ts'
 import type { ViewEvent } from '../view/view.ts'
-import { straitAt } from './strait-at.ts'
 
 /**
  * The view event for picking the Vessel with this MMSI: into the Close-up of the Strait it is in,

@@ -193,6 +193,15 @@ export function straitById(id: StraitId): Strait {
   return found
 }
 
+/**
+ * The Strait a position is in: the one whose Close-up extent holds it, edges included, or null
+ * outside every Strait. The extents don't overlap, so there is at most one. Picking a Vessel flies
+ * into this Strait's Close-up, or centres the Overview on the Vessel when it is null.
+ */
+export function straitAt(p: Utm): StraitId | null {
+  return STRAITS.find(({ extent }) => boxContains(extent, p))?.id ?? null
+}
+
 /** The metre box holding a lat/lon box, found by sampling its edges (they curve in UTM). */
 function boundsOfLatLonBox(box: LatLonBox): UtmBox {
   const { south, west, north, east } = box
