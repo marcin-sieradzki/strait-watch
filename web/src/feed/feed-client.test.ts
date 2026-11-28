@@ -212,6 +212,20 @@ describe('Feed Client reconnecting', () => {
     expect(feed.requests).toHaveLength(5)
   })
 
+  it('ignores an event it doesn’t know, and drops a stream whose snapshot isn’t JSON', async () => {
+    const { feed, store, client } = connect()
+    await vi.waitFor(() => expect(client.status()).toBe('open'))
+    feed.sendRaw('event: message\ndata: {"serverTime":1,"vessels":[]}\n\n')
+    feed.sendSnapshot()
+    await vi.waitFor(() => expect(store.size()).toBe(feed.registry.size()))
+    expect(client.status()).toBe('open')
+    feed.sendRaw('event: snapshot\ndata: {"serverTime":1,"vess\n\n')
+    await vi.waitFor(() => expect(client.status()).toBe('closed'))
+    feed.replay(1_000)
+    await vi.waitFor(() => expect(feed.requests).toHaveLength(2))
+    client.stop()
+  })
+
   it('shows busy for a 503, and tries again', async () => {
     const feed = captureFeed()
     feed.busy()

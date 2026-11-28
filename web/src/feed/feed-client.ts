@@ -1,4 +1,4 @@
-import { SSE_EVENT, type BatchEvent, type SnapshotEvent } from '@strait-watch/ais'
+import { SSE_EVENT, decodeFeedEvent } from '@strait-watch/ais'
 import { createSseParser } from './sse.ts'
 import type { VesselStore } from './vessel-store.ts'
 
@@ -129,13 +129,19 @@ export function createFeedClient({
 
   const parser = () =>
     createSseParser({
-      onEvent(event, data) {
-        if (event === SSE_EVENT.snapshot) {
-          store.applySnapshot(JSON.parse(data) as SnapshotEvent, clock.now())
+      onEvent(name, data) {
+        const decoded = decodeFeedEvent(name, data)
+        if (!decoded) {
+          // Other names are ignored; a snapshot or batch that isn't JSON ends the stream, and the
+          // reconnect opens a fresh one with a new snapshot.
+          if (name === SSE_EVENT.snapshot || name === SSE_EVENT.batch)
+            throw new Error(`The feed sent a ${name} that isn't JSON`)
+          return
+        }
+        if (decoded.kind === 'snapshot') {
+          store.applySnapshot(decoded.event, clock.now())
           failures = 0
-        } else if (event === SSE_EVENT.batch)
-          store.applyBatch(JSON.parse(data) as BatchEvent, clock.now())
-        else return
+        } else store.applyBatch(decoded.event, clock.now())
         heard()
       },
       onComment: heard,

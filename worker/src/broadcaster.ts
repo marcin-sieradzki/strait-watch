@@ -1,8 +1,11 @@
 import type { ServerResponse } from 'node:http'
 import {
   BATCH_INTERVAL_MS,
+  HEARTBEAT_FRAME,
   HEARTBEAT_INTERVAL_MS,
   SSE_EVENT,
+  STREAM_PREAMBLE,
+  encodeEvent,
   type BatchEvent,
   type SnapshotEvent,
 } from '@strait-watch/ais'
@@ -45,7 +48,7 @@ export function createBroadcaster({
     const changes = registry.takeChanges()
     if (!changes) return
     const batch: BatchEvent = { serverTime: clock.now(), ...changes }
-    sendAll(frame(SSE_EVENT.batch, batch))
+    sendAll(encodeEvent(SSE_EVENT.batch, batch))
   }
 
   return {
@@ -57,7 +60,7 @@ export function createBroadcaster({
         ...headers,
       })
       const snapshot: SnapshotEvent = { serverTime: clock.now(), vessels: registry.snapshot() }
-      res.write('retry: 3000\n\n' + frame(SSE_EVENT.snapshot, snapshot))
+      res.write(STREAM_PREAMBLE + encodeEvent(SSE_EVENT.snapshot, snapshot))
       clients.add(res)
       log({ event: 'client-connected', origin, clients: clients.size })
       res.on('close', () => {
@@ -69,7 +72,7 @@ export function createBroadcaster({
     start() {
       cancelTimers = [
         clock.setInterval(tick, BATCH_INTERVAL_MS),
-        clock.setInterval(() => sendAll(': ping\n\n'), HEARTBEAT_INTERVAL_MS),
+        clock.setInterval(() => sendAll(HEARTBEAT_FRAME), HEARTBEAT_INTERVAL_MS),
       ]
     },
     stop() {
@@ -79,9 +82,4 @@ export function createBroadcaster({
       clients.clear()
     },
   }
-}
-
-/** One named SSE event. JSON.stringify output has no raw newlines, so one data line is enough. */
-function frame(event: string, data: unknown): string {
-  return `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`
 }
