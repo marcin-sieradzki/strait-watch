@@ -1,6 +1,6 @@
 'use client'
 
-import { SCENE_ORIGIN, type LandShape } from '@strait-watch/ais'
+import type { LandShape } from '@strait-watch/ais'
 import { useEffect, useMemo } from 'react'
 import { BufferAttribute, BufferGeometry, type IUniform, type Vector4 } from 'three'
 import { COAST_GLOW, LAND, SEA } from '../scene/colours.ts'
@@ -32,7 +32,7 @@ export function LandLayer({
   fade?: IUniform<number>
 }) {
   const parts = useMemo(() => {
-    const edge = sceneBox(land.header.extent, SCENE_ORIGIN)
+    const edge = sceneBox(land.header.extent)
     const fill = new BufferGeometry()
     fill.setAttribute('position', new BufferAttribute(landPositions(land), 3))
     fill.setIndex(new BufferAttribute(land.triangles, 1))

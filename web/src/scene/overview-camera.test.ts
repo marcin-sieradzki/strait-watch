@@ -1,21 +1,18 @@
-import { WATCH_AREA, toScene } from '@strait-watch/ais'
+import { WATCH_AREA } from '@strait-watch/ais'
 import { PerspectiveCamera, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
 import { overviewCamera, placeCamera } from './overview-camera.ts'
-import { seaLevelPoint } from './space.ts'
+import { scenePoint } from './space.ts'
 
 /** The Watch Area's corners on the sea, in scene space. */
 function watchAreaCorners(): Vector3[] {
   const { minX, minY, maxX, maxY } = WATCH_AREA.utm
   return [
-    [minX, minY],
-    [maxX, minY],
-    [minX, maxY],
-    [maxX, maxY],
-  ].map(([x, y]) => {
-    const scene = toScene(x!, y!)
-    return seaLevelPoint(scene.x, scene.y)
-  })
+    { x: minX, y: minY },
+    { x: maxX, y: minY },
+    { x: minX, y: maxY },
+    { x: maxX, y: maxY },
+  ].map((corner) => scenePoint(corner))
 }
 
 function cameraFor(aspect: number): PerspectiveCamera {
@@ -55,10 +52,9 @@ describe('the Overview camera', () => {
   it('looks down at the sea from above, tilted, with north up the screen', () => {
     const camera = cameraFor(16 / 9)
     expect(camera.position.y).toBeGreaterThan(0)
-    const south = toScene(WATCH_AREA.utm.minX, WATCH_AREA.utm.minY)
-    const north = toScene(WATCH_AREA.utm.minX, WATCH_AREA.utm.maxY)
-    const southOnScreen = seaLevelPoint(south.x, south.y).project(camera)
-    const northOnScreen = seaLevelPoint(north.x, north.y).project(camera)
+    const { minX, minY, maxY } = WATCH_AREA.utm
+    const southOnScreen = scenePoint({ x: minX, y: minY }).project(camera)
+    const northOnScreen = scenePoint({ x: minX, y: maxY }).project(camera)
     expect(northOnScreen.y).toBeGreaterThan(southOnScreen.y)
   })
 })

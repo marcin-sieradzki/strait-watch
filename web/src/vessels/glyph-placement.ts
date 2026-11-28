@@ -1,7 +1,7 @@
-import { toScene, type Mmsi, type Vessel } from '@strait-watch/ais'
+import type { Mmsi, Vessel } from '@strait-watch/ais'
 import { PerspectiveCamera, Vector3, type Camera } from 'three'
 import { FOV } from '../scene/frame.ts'
-import { seaLevelPoint } from '../scene/space.ts'
+import { scenePoint } from '../scene/space.ts'
 import { glyphScale } from './glyph-pose.ts'
 import { GLYPH_BEAM } from './glyphs.ts'
 
@@ -35,8 +35,7 @@ export function placeGlyph(
   position: Vector3,
   scale: Vector3,
 ): void {
-  const at = toScene(vessel.x, vessel.y)
-  seaLevelPoint(at.x, at.y, 0, position)
+  scenePoint(vessel, 0, position)
   const minPixels =
     vessel.mmsi === picked ? Math.max(viewMinPixels, PICKED_MIN_PIXELS) : viewMinPixels
   const fov = camera instanceof PerspectiveCamera ? camera.fov : FOV

@@ -5,7 +5,6 @@ import {
   WATCH_AREA,
   boxCentre,
   straitById,
-  toScene,
   type LandShape,
   type Mmsi,
   type StraitId,
@@ -47,12 +46,10 @@ import { overviewCamera, placeCamera } from './overview-camera.ts'
 import { SEA } from './colours.ts'
 import { RENDER_ORDER } from './render-order.ts'
 import { screenPoint } from './screen-anchor.ts'
-import { seaLevelPoint } from './space.ts'
+import { scenePoint } from './space.ts'
 
 const { minX, minY, maxX, maxY } = WATCH_AREA.utm
-const middle = boxCentre(WATCH_AREA.utm)
-const centre = toScene(middle.x, middle.y)
-const SEA_CENTRE = seaLevelPoint(centre.x, centre.y).toArray()
+const SEA_CENTRE = scenePoint(boxCentre(WATCH_AREA.utm)).toArray()
 /** The sea reaches far past the Watch Area, so its edge is lost in the fog from any allowed view. */
 const SEA_SIZE: [number, number] = [(maxX - minX) * 20, (maxY - minY) * 20]
 
@@ -368,11 +365,7 @@ function coveredRight(canvas: HTMLElement, cover: HTMLElement | null): number {
  */
 function StraitMarkers({ markersRef }: { markersRef: RefObject<Map<StraitId, HTMLElement>> }) {
   const points = useMemo(
-    () =>
-      STRAITS.map((strait) => {
-        const at = toScene(strait.centre.x, strait.centre.y)
-        return { id: strait.id, point: seaLevelPoint(at.x, at.y) }
-      }),
+    () => STRAITS.map((strait) => ({ id: strait.id, point: scenePoint(strait.centre) })),
     [],
   )
   const screen = useMemo(() => ({ x: 0, y: 0 }), [])

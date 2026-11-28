@@ -1,6 +1,6 @@
-import { boxCentre, toScene, type UtmBox } from '@strait-watch/ais'
+import { boxCentre, type UtmBox } from '@strait-watch/ais'
 import { PerspectiveCamera, Vector3 } from 'three'
-import { seaLevelPoint } from './space.ts'
+import { scenePoint } from './space.ts'
 
 /** The prototype's long lens, vertical field of view in degrees. */
 export const FOV = 28
@@ -12,18 +12,13 @@ export const FOV = 28
  */
 export function framingDistance(box: UtmBox, aspect: number, polar: number, fill: number): number {
   const { minX, minY, maxX, maxY } = box
-  const middle = boxCentre(box)
-  const centre = toScene(middle.x, middle.y)
-  const target = seaLevelPoint(centre.x, centre.y)
+  const target = scenePoint(boxCentre(box))
   const corners = [
-    [minX, minY],
-    [maxX, minY],
-    [minX, maxY],
-    [maxX, maxY],
-  ].map(([x, y]) => {
-    const scene = toScene(x!, y!)
-    return seaLevelPoint(scene.x, scene.y)
-  })
+    { x: minX, y: minY },
+    { x: maxX, y: minY },
+    { x: minX, y: maxY },
+    { x: maxX, y: maxY },
+  ].map((corner) => scenePoint(corner))
   const camera = new PerspectiveCamera(FOV, aspect, 1, 1e9)
   const projected = new Vector3()
   const fits = (distance: number) => {

@@ -1,10 +1,9 @@
 'use client'
 
-import { toScene } from '@strait-watch/ais'
 import { useFrame } from '@react-three/fiber'
 import { useMemo, type RefObject } from 'react'
 import { screenPoint } from '../scene/screen-anchor.ts'
-import { seaLevelPoint } from '../scene/space.ts'
+import { scenePoint } from '../scene/space.ts'
 import { PLACES } from './places.ts'
 
 /**
@@ -17,14 +16,7 @@ export function PlaceLabelPlacer({
 }: {
   labelsRef: RefObject<Map<string, HTMLElement>>
 }) {
-  const points = useMemo(
-    () =>
-      PLACES.map(({ name, at }) => {
-        const scene = toScene(at.x, at.y)
-        return { name, point: seaLevelPoint(scene.x, scene.y) }
-      }),
-    [],
-  )
+  const points = useMemo(() => PLACES.map(({ name, at }) => ({ name, point: scenePoint(at) })), [])
   const screen = useMemo(() => ({ x: 0, y: 0 }), [])
 
   useFrame(({ camera, size }) => {
