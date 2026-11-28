@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx src/main.ts",
+    "build": "esbuild src/main.ts --bundle --platform=node --target=node22 --format=esm --outfile=dist/main.mjs --external:bufferutil --external:utf-8-validate \"--banner:js=import{createRequire}from'node:module';const require=createRequire(import.meta.url);\" && mkdir -p dist/fixtures && cp src/fixtures/handful.ndjson dist/fixtures/",
     "record": "tsx src/record-main.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
@@ -16,6 +17,9 @@
   },
   "devDependencies": {
     "@types/ws": "^8.18.2",
-    "tsx": "^4.21.0"
+    "esbuild": "^0.27.7",
+    "smol-toml": "^1.9.1",
+    "tsx": "^4.21.0",
+    "yaml": "^2.9.1"
   }
 }

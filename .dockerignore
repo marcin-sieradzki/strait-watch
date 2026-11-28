@@ -1,0 +1,15 @@
+# The worker image (worker/Dockerfile) needs only the manifests, ais and worker.
+**/node_modules
+**/dist
+**/.next
+.git
+.github
+.claude
+.scratch
+docs
+bake/*
+!bake/package.json
+web/*
+!web/package.json
+**/*.test.ts
+worker/src/testing
