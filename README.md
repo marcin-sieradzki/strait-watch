@@ -33,12 +33,13 @@ Node 22 (`.nvmrc`). npm workspaces, each with its own `typecheck` and `test` scr
 - `bake`: the terrain bake. It samples DEM heights from AWS Terrain Tiles and land against sea from OSM land polygons (osmdata.openstreetmap.de's split land polygons), caches both in `.cache/bake` (gitignored; the land polygons are about 1 GB unpacked) and writes quantised, gzip-compressed point clouds to `web/public/terrain` (format: `ais/src/terrain-file.ts`). What it bakes: `bake/src/terrain-files.ts`.
 - `web`: the Next.js app.
 
-| Script          | What it does                                                          |
-| --------------- | --------------------------------------------------------------------- |
-| `npm run dev`   | Runs the web app locally.                                             |
-| `npm run build` | Builds the web app for production.                                    |
-| `npm run bake`  | Re-bakes the terrain files; prints each size, fails past 25 MB.       |
-| `npm run check` | Types, lint, format check and unit tests in every workspace: the bar. |
+| Script             | What it does                                                                                                                                 |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`      | Runs the web app locally.                                                                                                                    |
+| `npm run build`    | Builds the web app for production.                                                                                                           |
+| `npm run bake`     | Re-bakes the terrain files; prints each size, fails past 25 MB.                                                                              |
+| `npm run check`    | Types, lint, format check and unit tests in every workspace: the bar.                                                                        |
+| `npm run test:e2e` | Playwright journeys in `web/e2e` on the production build; on Marcin's computer, after a bake (first run: `npx playwright install chromium`). |
 
 ## Deploying
 
