@@ -1,7 +1,8 @@
 'use client'
 
 import { useFrame } from '@react-three/fiber'
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, type RefObject } from 'react'
+import type { InstancedMesh } from 'three'
 import type { VesselStore } from '../feed/vessel-store.ts'
 import { createDrawnVessels } from './drawn-vessels.ts'
 import { OVERVIEW_MIN_PIXELS, createVesselMeshes } from './vessel-meshes.ts'
@@ -16,13 +17,23 @@ import { createWakeMesh } from './wake-mesh.ts'
 export function VesselLayer({
   store,
   minPixels = OVERVIEW_MIN_PIXELS,
+  meshesRef,
 }: {
   store: VesselStore
   /** The shortest a glyph may look on screen, CSS px. */
   minPixels?: number
+  /** Handed the glyph meshes, for picking and the picked Vessel's highlight (picking/). */
+  meshesRef?: RefObject<readonly InstancedMesh[] | null>
 }) {
   const meshes = useMemo(() => createVesselMeshes(), [])
   useEffect(() => () => meshes.dispose(), [meshes])
+  useEffect(() => {
+    if (!meshesRef) return
+    meshesRef.current = meshes.meshes
+    return () => {
+      meshesRef.current = null
+    }
+  }, [meshes, meshesRef])
   const wakes = useMemo(() => createWakeMesh(), [])
   useEffect(() => () => wakes.dispose(), [wakes])
   // It re-reads the store only when an event has changed it.

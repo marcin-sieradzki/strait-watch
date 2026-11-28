@@ -7,11 +7,17 @@ const hits: Intersection<Object3D>[] = []
 
 /**
  * The MMSI of the nearest Vessel glyph the ray hits, across the Vessel Layer's instanced meshes,
- * or null over open sea. Instance index to MMSI comes from each mesh's `userData.mmsis`. The
+ * or null over open sea, skipping any MMSI `accept` turns down (the stage accepts only Vessels the
+ * store still holds: removed ones stay drawn while they fade out). Instance index to MMSI comes
+ * from each mesh's `userData.mmsis`. The
  * glyphs move every frame, so each mesh's bounds (which three keeps once worked out) are dropped
  * and worked out again before the ray is cast.
  */
-export function vesselAt(meshes: readonly InstancedMesh[], raycaster: Raycaster): Mmsi | null {
+export function vesselAt(
+  meshes: readonly InstancedMesh[],
+  raycaster: Raycaster,
+  accept: (mmsi: Mmsi) => boolean = () => true,
+): Mmsi | null {
   hits.length = 0
   for (const mesh of meshes) {
     if (mesh.count === 0) continue
@@ -23,7 +29,7 @@ export function vesselAt(meshes: readonly InstancedMesh[], raycaster: Raycaster)
   for (const hit of hits) {
     const { mmsis } = hit.object.userData as VesselMeshData
     const mmsi = hit.instanceId === undefined ? undefined : mmsis[hit.instanceId]
-    if (mmsi !== undefined && (!best || hit.distance < best.distance))
+    if (mmsi !== undefined && accept(mmsi) && (!best || hit.distance < best.distance))
       best = { distance: hit.distance, mmsi }
   }
   hits.length = 0

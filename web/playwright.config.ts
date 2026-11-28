@@ -1,6 +1,10 @@
+import { fileURLToPath } from 'node:url'
 import { defineConfig, devices } from '@playwright/test'
 
 const PORT = 3100
+/** The local worker that replays the committed Capture to the journeys (ADR 0009). */
+const FEED_PORT = 8090
+const CAPTURE = fileURLToPath(new URL('../worker/src/fixtures/watch-area.ndjson', import.meta.url))
 
 // The journeys run on the production build, as a visitor meets it, on Marcin's computer (not in
 // the cloud): they need the baked terrain files in public/terrain and a GPU-backed browser.
@@ -17,10 +21,22 @@ export default defineConfig({
     launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined },
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
-  webServer: {
-    command: `npm run build && npm start -- --port ${PORT}`,
-    port: PORT,
-    timeout: 180_000,
-    reuseExistingServer: !process.env.CI,
-  },
+  webServer: [
+    {
+      // As `npm run dev:local` runs it: the Capture on a loop, and never the live feed.
+      command: 'npm run dev --workspace worker',
+      cwd: '..',
+      env: { AISSTREAM_API_KEY: '', CAPTURE, PORT: String(FEED_PORT), LOOP: '1' },
+      url: `http://localhost:${FEED_PORT}/health`,
+      timeout: 60_000,
+      reuseExistingServer: !process.env.CI,
+    },
+    {
+      command: `npm run build && npm start -- --port ${PORT}`,
+      env: { NEXT_PUBLIC_FEED_URL: `http://localhost:${FEED_PORT}` },
+      port: PORT,
+      timeout: 180_000,
+      reuseExistingServer: !process.env.CI,
+    },
+  ],
 })

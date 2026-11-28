@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createVesselStore } from '../feed/vessel-store.ts'
-import { testVessel } from '../feed/testing/vessel.ts'
+import { testVessel } from '../vessels/testing/vessel.ts'
 import { pickVesselEvent } from './pick-vessel.ts'
 
 function storeWith(...vessels: ReturnType<typeof testVessel>[]) {

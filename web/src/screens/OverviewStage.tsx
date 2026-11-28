@@ -3,7 +3,11 @@
 import type { StraitId } from '@strait-watch/ais'
 import dynamic from 'next/dynamic'
 import { useCallback, useRef } from 'react'
+import { VesselCard } from '../card/VesselCard.tsx'
 import { useFeed, useFeedNotice } from '../feed/useFeed.ts'
+import { usePickVessel } from '../picking/usePickVessel.ts'
+import { VesselHoverName, type HoverReporter } from '../picking/VesselHoverName.tsx'
+import type { VesselHover } from '../picking/VesselPicking.tsx'
 import { PAPER } from '../scene/paper.ts'
 import { OVERVIEW_LOOK } from '../terrain/terrain.ts'
 import { useCloseUp } from '../terrain/useCloseUp.ts'
@@ -11,7 +15,7 @@ import { useOverviewFile } from '../terrain/useOverviewFile.ts'
 import { useTerrain } from '../terrain/useTerrain.ts'
 import { useReducedMotion } from '../view/useReducedMotion.ts'
 import { useView } from '../view/useView.ts'
-import { viewedStrait } from '../view/view.ts'
+import { pickedVessel, viewedStrait } from '../view/view.ts'
 import { CloseUpPanel } from './CloseUpPanel.tsx'
 import { FeedNotice } from './FeedNotice.tsx'
 import styles from './OverviewStage.module.css'
@@ -28,7 +32,10 @@ const Scene = dynamic(() => import('../scene/Scene.tsx').then((m) => m.Scene), {
 /**
  * The scene with the Overview's terrain (the phone file on a phone) and the loading state while
  * it downloads, the Vessels streamed from the worker and the Feed Notice when they may not be current, the Strait markers and picker, and the Close-up panel with its Back button. `data-view` names the view
- * state, for the journeys in `e2e/`.
+ * state and `data-picked` the picked Vessel's MMSI, for the journeys in `e2e/`.
+ *
+ * Clicking a Vessel goes through `pickVessel` (usePickVessel), the one pick path a search result
+ * takes too; the picked Vessel's Card shows until it is closed, by its button or Esc.
  */
 export function OverviewStage() {
   const terrain = useTerrain(useOverviewFile(), OVERVIEW_LOOK)
@@ -44,10 +51,16 @@ export function OverviewStage() {
     (id: StraitId) => dispatch({ type: 'pickStrait', strait: id }),
     [dispatch],
   )
+  const pickVessel = usePickVessel(feed.store, dispatch)
+  const picked = pickedVessel(view)
+  const hoverName = useRef<HoverReporter | null>(null)
+  const hover = useCallback((at: VesselHover | null) => hoverName.current?.(at), [])
+  const closeCard = useCallback(() => dispatch({ type: 'closeCard' }), [dispatch])
+  const escape = useCallback(() => dispatch({ type: 'escape' }), [dispatch])
   const entering = view.kind === 'flyingToStrait' || view.kind === 'closeUp' ? view.strait : null
 
   return (
-    <div className={styles.stage} data-view={view.kind}>
+    <div className={styles.stage} data-view={view.kind} data-picked={picked ?? undefined}>
       <Scene
         className={styles.scene}
         terrain={terrain.status === 'ready' ? terrain.terrain : null}
@@ -58,7 +71,10 @@ export function OverviewStage() {
         veilRef={veil}
         markersRef={markers}
         vessels={feed.store}
+        onPickVessel={pickVessel}
+        onHoverVessel={hover}
       />
+      <VesselHoverName store={feed.store} reporterRef={hoverName} />
       <div ref={veil} className={styles.veil} style={VEIL_STYLE} aria-hidden />
       {view.kind === 'overview' ? <StraitMarkers markersRef={markers} onPick={pick} /> : null}
       {terrain.status === 'ready' ? null : (
@@ -79,6 +95,15 @@ export function OverviewStage() {
           />
         ) : null}
       </div>
+      {picked === null ? null : (
+        <VesselCard
+          key={picked}
+          store={feed.store}
+          mmsi={picked}
+          onClose={closeCard}
+          onEscape={escape}
+        />
+      )}
     </div>
   )
 }

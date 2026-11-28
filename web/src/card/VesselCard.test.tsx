@@ -2,7 +2,7 @@ import { PerronProvider } from '@mylder/perron'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createVesselStore } from '../feed/vessel-store.ts'
-import { testVessel } from '../feed/testing/vessel.ts'
+import { testVessel } from '../vessels/testing/vessel.ts'
 import { VesselCard } from './VesselCard.tsx'
 
 const T0 = Date.UTC(2026, 10, 28, 12, 0, 0)
@@ -44,7 +44,12 @@ function renderCard(vessel = ferry) {
       <VesselCard store={store} mmsi={vessel.mmsi} onClose={onClose} onEscape={onEscape} />
     </PerronProvider>,
   )
-  return { store, onClose, onEscape, card: screen.getByRole('dialog', { name: /HAMLET|Vessel 219000002/ }) }
+  return {
+    store,
+    onClose,
+    onEscape,
+    card: screen.getByRole('dialog', { name: /HAMLET|Vessel 219000002/ }),
+  }
 }
 
 /** The value FactList shows beside a fact's name. */
@@ -143,5 +148,15 @@ describe('the Vessel Card', () => {
     expect(onClose).not.toHaveBeenCalled()
     // Whether or not the key reaches the window, the view's own Esc listener must skip it.
     expect(seenByWindow.every((prevented) => prevented)).toBe(true)
+  })
+
+  it('hands on Esc pressed with focus outside it, on the scene, once', () => {
+    const { onEscape } = renderCard()
+    act(() => {
+      document.body.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+      )
+    })
+    expect(onEscape).toHaveBeenCalledOnce()
   })
 })

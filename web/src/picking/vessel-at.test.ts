@@ -1,7 +1,7 @@
 import { SCENE_ORIGIN } from '@strait-watch/ais'
 import { PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
-import { testVessel } from '../feed/testing/vessel.ts'
+import { testVessel } from '../vessels/testing/vessel.ts'
 import { createVesselMeshes } from '../vessels/vessel-meshes.ts'
 import { drawnAt, vesselAt } from './vessel-at.ts'
 
@@ -54,12 +54,24 @@ describe('the Vessel under the pointer', () => {
     meshes.dispose()
   })
 
+  it('skips a Vessel it isn’t to accept, such as one fading out after removal', () => {
+    const meshes = createVesselMeshes()
+    meshes.draw([testVessel(219_000_007, { length: 200 })], view)
+    expect(vesselAt(meshes.meshes, rayAt(lens, 0, 0), (mmsi) => mmsi !== 219_000_007)).toBeNull()
+    meshes.dispose()
+  })
+
   it('says where a Vessel is drawn and how long, for the highlight and the camera to follow', () => {
     const meshes = createVesselMeshes()
     meshes.draw(
       [
         testVessel(219_000_004, { vesselClass: 'cargo', length: 150 }),
-        testVessel(219_000_005, { vesselClass: 'passenger', length: 90, x: SCENE_ORIGIN.x + 600, y: SCENE_ORIGIN.y + 250 }),
+        testVessel(219_000_005, {
+          vesselClass: 'passenger',
+          length: 90,
+          x: SCENE_ORIGIN.x + 600,
+          y: SCENE_ORIGIN.y + 250,
+        }),
       ],
       view,
     )

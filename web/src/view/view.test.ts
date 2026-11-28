@@ -144,7 +144,11 @@ describe('the view', () => {
     })
 
     it('closes the Card first on Esc, then leaves the Close-up on the next Esc', () => {
-      const picked = run(INITIAL_VIEW, { type: 'pickVessel', mmsi: ferry, strait: 'oresund' }, { type: 'arrive' })
+      const picked = run(
+        INITIAL_VIEW,
+        { type: 'pickVessel', mmsi: ferry, strait: 'oresund' },
+        { type: 'arrive' },
+      )
       const first = run(picked, { type: 'escape' })
       expect(first).toEqual({ kind: 'closeUp', strait: 'oresund' })
       expect(pickedVessel(first)).toBeNull()
@@ -159,13 +163,21 @@ describe('the view', () => {
     })
 
     it('closes the Card on its close button, staying in the view', () => {
-      const picked = run(INITIAL_VIEW, { type: 'pickVessel', mmsi: ferry, strait: 'oresund' }, { type: 'arrive' })
+      const picked = run(
+        INITIAL_VIEW,
+        { type: 'pickVessel', mmsi: ferry, strait: 'oresund' },
+        { type: 'arrive' },
+      )
       expect(run(picked, { type: 'closeCard' })).toEqual({ kind: 'closeUp', strait: 'oresund' })
       expect(run(inOresund, { type: 'closeCard' })).toBe(inOresund)
     })
 
     it('drops the pick on Back, on zooming out of the Close-up and on picking a Strait', () => {
-      const picked = run(INITIAL_VIEW, { type: 'pickVessel', mmsi: ferry, strait: 'oresund' }, { type: 'arrive' })
+      const picked = run(
+        INITIAL_VIEW,
+        { type: 'pickVessel', mmsi: ferry, strait: 'oresund' },
+        { type: 'arrive' },
+      )
       expect(run(picked, { type: 'back' })).toEqual({ kind: 'flyingBack', from: 'oresund' })
       expect(run(picked, { type: 'zoom', outBy: LEAVE_ZOOM * 2 })).toEqual({
         kind: 'flyingBack',

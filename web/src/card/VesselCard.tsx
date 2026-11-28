@@ -3,7 +3,7 @@
 import { FactList, Section, Tag } from '@mylder/perron'
 import { DetailPanel } from '@mylder/perron/patterns'
 import type { Mmsi, Vessel } from '@strait-watch/ais'
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useState } from 'react'
 import type { VesselStore } from '../feed/vessel-store.ts'
 import styles from './VesselCard.module.css'
 import { motionFacts, transponderFacts, vesselTitle, voyageFacts } from './vessel-facts.ts'
@@ -22,11 +22,28 @@ function useNow(): number {
 }
 
 /**
+ * The Vessel's latest record, re-read after each event the store applies, and kept as last known
+ * once the store drops it. Mount it again (a new `key`) for another MMSI.
+ */
+function useLastKnown(store: VesselStore, mmsi: Mmsi): Vessel | undefined {
+  const [vessel, setVessel] = useState(() => store.get(mmsi))
+  useEffect(
+    () =>
+      store.subscribe(() => {
+        const latest = store.get(mmsi)
+        if (latest) setVessel(latest)
+      }),
+    [store, mmsi],
+  )
+  return vessel
+}
+
+/**
  * The picked Vessel's Card: Perron's detail panel beside the scene (non-modal, so the scene stays
  * usable), with the Transponder Facts, Nav Status, speed, course, a live "last report" age, and
  * the Crew-entered Voyage labelled as entered by the crew. Fields the transponder hasn't sent show
  * as unknown. It re-renders when the store applies an event and once a second; when the Vessel
- * leaves the store it keeps showing what was last known. No load estimate: the stream carries no
+ * leaves the store it keeps showing what was last known. Give it `key={mmsi}`. No load estimate: the stream carries no
  * design draught to estimate it from.
  *
  * Esc is the view state machine's (Card first, then the Close-up). The panel swallows the Esc it
@@ -46,14 +63,7 @@ export function VesselCard({
   /** Esc, pressed while the Card is open. */
   onEscape: () => void
 }) {
-  const current = useSyncExternalStore(
-    store.subscribe,
-    () => store.get(mmsi),
-    () => store.get(mmsi),
-  )
-  const lastKnown = useRef<Vessel | undefined>(current)
-  if (current) lastKnown.current = current
-  const vessel = current ?? lastKnown.current
+  const vessel = useLastKnown(store, mmsi)
   const now = useNow()
   if (!vessel) return null
 

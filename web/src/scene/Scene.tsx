@@ -1,14 +1,25 @@
 'use client'
 
-import { STRAITS, WATCH_AREA, straitById, toScene, type StraitId } from '@strait-watch/ais'
+import {
+  STRAITS,
+  WATCH_AREA,
+  straitById,
+  toScene,
+  type Mmsi,
+  type StraitId,
+} from '@strait-watch/ais'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { useEffect, useMemo, useRef, type RefObject } from 'react'
+import { useCallback, useEffect, useMemo, useRef, type RefObject } from 'react'
 import { Color, Fog, Vector3 } from 'three'
-import type { PerspectiveCamera } from 'three'
+import type { InstancedMesh, PerspectiveCamera } from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import type { VesselStore } from '../feed/vessel-store.ts'
 import type { Terrain } from '../terrain/terrain.ts'
-import { LEAVE_ZOOM, type ViewEvent, type ViewState } from '../view/view.ts'
+import { drawnAt } from '../picking/vessel-at.ts'
+import { VesselPicking, type VesselHover } from '../picking/VesselPicking.tsx'
+import { LEAVE_ZOOM, pickedVessel, type ViewEvent, type ViewState } from '../view/view.ts'
+import { PickedHighlight } from '../vessels/PickedHighlight.tsx'
+import { OVERVIEW_MIN_PIXELS } from '../vessels/vessel-meshes.ts'
 import { VesselLayer } from '../vessels/VesselLayer.tsx'
 import { CloseUpCrossfade } from './bead-material.ts'
 import {
@@ -20,6 +31,7 @@ import {
   positionOf,
   type Flight,
 } from './flight.ts'
+import { followShift } from './follow.ts'
 import { limitCloseUpOrbit, limitOrbit, stepOrbit } from './orbit.ts'
 import { overviewCamera, placeCamera } from './overview-camera.ts'
 import { PAPER } from './paper.ts'
@@ -42,6 +54,8 @@ const CLOSE_UP_EDGE_FADE = 2_000
 /** Seconds for a Close-up to fade in once the camera has arrived, and out as it leaves. */
 const FADE_IN_SECONDS = 1.2
 const FADE_OUT_SECONDS = 0.5
+/** In a Close-up Vessels draw at true length (or their class's default), however small on screen. */
+const CLOSE_UP_MIN_PIXELS = 0
 
 export type SceneProps = {
   className?: string
@@ -59,6 +73,10 @@ export type SceneProps = {
   markersRef: RefObject<Map<StraitId, HTMLElement>>
   /** The Vessels to draw, read each frame. */
   vessels: VesselStore
+  /** A click or tap on a Vessel, by MMSI: the stage's `pickVessel`. */
+  onPickVessel: (mmsi: Mmsi) => void
+  /** The Vessel under the mouse, or null off every Vessel. */
+  onHoverVessel: (hover: VesselHover | null) => void
 }
 
 /**
@@ -75,7 +93,13 @@ export function Scene({
   veilRef,
   markersRef,
   vessels,
+  onPickVessel,
+  onHoverVessel,
 }: SceneProps) {
+  const meshes = useRef<readonly InstancedMesh[] | null>(null)
+  // Removed Vessels stay drawn while they fade out; only those the store still holds can be picked.
+  const pickable = useCallback((mmsi: Mmsi) => vessels.get(mmsi) !== undefined, [vessels])
+  const picked = pickedVessel(view)
   const fade = useMemo(() => {
     const crossfade = new CloseUpCrossfade()
     return {
@@ -95,6 +119,7 @@ export function Scene({
         reducedMotion={reducedMotion}
         veilRef={veilRef}
         crossfade={fade.crossfade}
+        meshesRef={meshes}
       />
       <StraitMarkers markersRef={markersRef} />
       <mesh position={SEA_CENTRE} rotation-x={-Math.PI / 2}>
@@ -117,7 +142,18 @@ export function Scene({
           fade={fade}
         />
       ) : null}
-      <VesselLayer store={vessels} />
+      <VesselLayer
+        store={vessels}
+        minPixels={view.kind === 'closeUp' ? CLOSE_UP_MIN_PIXELS : OVERVIEW_MIN_PIXELS}
+        meshesRef={meshes}
+      />
+      <PickedHighlight meshesRef={meshes} picked={picked} />
+      <VesselPicking
+        meshesRef={meshes}
+        accept={pickable}
+        onPick={onPickVessel}
+        onHover={onHoverVessel}
+      />
     </Canvas>
   )
 }
@@ -164,8 +200,9 @@ function CloseUpPoints({
  * Starts the camera on the Overview and lets the visitor orbit, pan and zoom within the limits of
  * the view (orbit.ts). When the view starts a flight it flies the camera (flight.ts) with orbiting
  * off, and reports `arrive` on landing; in a Close-up it reports `zoom` once the camera has pulled
- * out past the distance that leaves it. Fog and clipping planes follow the camera's distance, as
- * in the prototype.
+ * out past the distance that leaves it. Outside a flight it softly follows the picked Vessel's
+ * glyph (follow.ts), which centres the Overview on it too. Fog and clipping planes follow the
+ * camera's distance, as in the prototype.
  */
 function CameraRig({
   view,
@@ -173,13 +210,16 @@ function CameraRig({
   reducedMotion,
   veilRef,
   crossfade,
+  meshesRef,
 }: {
   view: ViewState
   onViewEvent: (event: ViewEvent) => void
   reducedMotion: boolean
   veilRef: RefObject<HTMLElement | null>
   crossfade: CloseUpCrossfade
+  meshesRef: RefObject<readonly InstancedMesh[] | null>
 }) {
+  const followed = useMemo(() => ({ at: new Vector3(), shift: new Vector3() }), [])
   const camera = useThree((state) => state.camera)
   const element = useThree((state) => state.gl.domElement)
   const orbit = useRef<OrbitControls | null>(null)
@@ -265,6 +305,14 @@ function CameraRig({
         now.onViewEvent({ type: 'arrive' })
       }
     } else {
+      const picked = pickedVessel(now.view)
+      const meshes = meshesRef.current
+      if (picked !== null && meshes && drawnAt(meshes, picked, followed.at) !== null) {
+        const { shift } = followed
+        followShift(controls.target, followed.at, delta, shift)
+        controls.target.add(shift)
+        lens.position.add(shift)
+      }
       const strait = now.view.kind === 'closeUp' ? straitById(now.view.strait) : null
       stepOrbit(controls, strait?.extent)
       if (strait && !zoomReported.current) {
