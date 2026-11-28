@@ -3,7 +3,7 @@ import type { AisMessage } from './feed-source.ts'
 import { manualClock } from './testing/manual-clock.ts'
 import { fakeRedis } from './testing/fake-redis.ts'
 import { createVesselRegistry } from './vessel-registry.ts'
-import { createWarmStart } from './warm-start.ts'
+import { createWarmStart, warmStartFromEnv } from './warm-start.ts'
 
 const START = Date.parse('2026-11-28T12:00:00.000Z')
 const MINUTE = 60_000
@@ -157,6 +157,20 @@ describe('the warm start', () => {
     await settle()
     warmStart.stop()
     expect([...redis.values.keys()]).toEqual(['sw:test'])
+  })
+})
+
+describe('warmStartFromEnv', () => {
+  it('is off when the Upstash variables are not both set', () => {
+    expect(warmStartFromEnv({})).toBeNull()
+    expect(warmStartFromEnv({ UPSTASH_REDIS_REST_URL: 'https://x.upstash.io' })).toBeNull()
+    expect(warmStartFromEnv({ UPSTASH_REDIS_REST_TOKEN: 't' })).toBeNull()
+  })
+
+  it('uses the default key, or WARM_START_KEY when it is set', () => {
+    const env = { UPSTASH_REDIS_REST_URL: 'https://x.upstash.io', UPSTASH_REDIS_REST_TOKEN: 't' }
+    expect(warmStartFromEnv(env)?.key).toBe('strait-watch:registry')
+    expect(warmStartFromEnv({ ...env, WARM_START_KEY: 'sw:prod' })?.key).toBe('sw:prod')
   })
 })
 

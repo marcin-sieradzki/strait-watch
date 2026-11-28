@@ -1,5 +1,6 @@
 import { gunzipSync, gzipSync } from 'node:zlib'
 import type { Vessel } from '@strait-watch/ais'
+import { Redis } from '@upstash/redis'
 import type { Clock } from './clock.ts'
 import type { VesselRegistry } from './vessel-registry.ts'
 
@@ -15,6 +16,14 @@ export type WarmStart = {
   /** Saves the registry every 30 seconds. */
   start(): void
   stop(): void
+}
+
+/** How the worker is told about Redis; see `warmStartFromEnv`. */
+export type WarmStartOptions = {
+  store: WarmStartStore
+  /** The one key the registry lives under; prefixed, so a shared database stays safe. */
+  key?: string
+  log?: (event: Record<string, unknown>) => void
 }
 
 export const DEFAULT_WARM_START_KEY = 'strait-watch:registry'
@@ -34,12 +43,9 @@ export function createWarmStart({
   clock,
   key = DEFAULT_WARM_START_KEY,
   log = logJson,
-}: {
-  store: WarmStartStore
+}: WarmStartOptions & {
   registry: Pick<VesselRegistry, 'snapshot' | 'restore'>
   clock: Pick<Clock, 'now' | 'setInterval'>
-  key?: string
-  log?: (event: Record<string, unknown>) => void
 }): WarmStart {
   let cancel: (() => void) | undefined
 
@@ -91,4 +97,25 @@ export function createWarmStart({
 
 function logJson(event: Record<string, unknown>) {
   console.log(JSON.stringify(event))
+}
+
+/**
+ * The warm start the environment asks for, or null (off) when Upstash isn't configured, as in local
+ * dev and Capture replay:
+ *   UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN  the Upstash database (both needed)
+ *   WARM_START_KEY                                    the key (default `strait-watch:registry`)
+ */
+export function warmStartFromEnv(env: Record<string, string | undefined>): WarmStartOptions | null {
+  const url = env.UPSTASH_REDIS_REST_URL
+  const token = env.UPSTASH_REDIS_REST_TOKEN
+  if (!url || !token) return null
+  // Raw strings back from `get`: the value is base64, never JSON to parse.
+  const redis = new Redis({ url, token, automaticDeserialization: false })
+  return {
+    store: {
+      get: (key) => redis.get<string>(key),
+      set: (key, value, options) => redis.set(key, value, options),
+    },
+    key: env.WARM_START_KEY || DEFAULT_WARM_START_KEY,
+  }
 }
