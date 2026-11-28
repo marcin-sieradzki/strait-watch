@@ -87,4 +87,22 @@ describe('the Vessel Registry over time', () => {
     registry.apply(report(219000001))
     expect(registry.snapshot()[0].name).toBeNull()
   })
+
+  it('ages restored Vessels on its first pass: Stale if silent 10 minutes, removed if 30', () => {
+    const clock = manualClock()
+    const source = createVesselRegistry({ clock })
+    source.apply(report(219000001))
+    clock.advance(20 * MINUTE)
+    source.apply(report(265000002))
+    const saved = source.snapshot()
+
+    clock.advance(15 * MINUTE)
+    const registry = createVesselRegistry({ clock })
+    registry.restore(saved)
+    expect(registry.takeChanges()).toEqual({
+      changed: [expect.objectContaining({ mmsi: 265000002, stale: true })],
+      removed: [219000001],
+    })
+    expect(registry.snapshot().map((v) => v.mmsi)).toEqual([265000002])
+  })
 })
