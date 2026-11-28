@@ -1,0 +1,17 @@
+{
+  "name": "@strait-watch/worker",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx src/main.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@strait-watch/ais": "*"
+  },
+  "devDependencies": {
+    "tsx": "^4.21.0"
+  }
+}
