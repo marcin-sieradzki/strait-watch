@@ -150,7 +150,7 @@ export function liveSource(options: ConnectionOptions): FeedSource {
   let cancelTally: (() => void) | null = null
 
   return {
-    start(onMessage) {
+    start(onMessage, onReceived = () => {}) {
       let received = 0
       let dropped: Partial<Record<DropReason, number>> = {}
       const onDrop = (reason: DropReason) => {
@@ -163,6 +163,7 @@ export function liveSource(options: ConnectionOptions): FeedSource {
       }, DROP_TALLY_MS)
       connection.start((raw) => {
         received++
+        onReceived()
         let reason: DropReason | null = null
         const messages = parseAisstreamMessage(raw, (why) => {
           reason = why

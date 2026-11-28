@@ -35,7 +35,7 @@ export function captureSource(
   let cancel: (() => void) | null = null
 
   return {
-    start(onMessage) {
+    start(onMessage, onReceived = () => {}) {
       if (lines.length === 0) return
       const first = lines[0].at
       let startedAt = clock.now()
@@ -45,6 +45,7 @@ export function captureSource(
         const elapsed = (clock.now() - startedAt) * speed
         while (next < lines.length && lines[next].at - first <= elapsed) {
           const raw = lines[next].message
+          onReceived()
           const messages = parseAisstreamMessage(raw)
           if (messages.length === 0) log(droppedEntry(raw))
           for (const message of messages) onMessage(message)

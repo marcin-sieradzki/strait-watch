@@ -105,10 +105,12 @@ export function createWorker({
     server,
     start() {
       const run = () => {
-        source.start((message) => {
-          lastMessageAt = clock.now()
-          registry.apply(message)
-        })
+        source.start(
+          (message) => registry.apply(message),
+          () => {
+            lastMessageAt = clock.now()
+          },
+        )
         broadcaster.start()
         warmStart?.start()
       }

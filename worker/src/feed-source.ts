@@ -27,10 +27,12 @@ export type TransponderFactsMessage = { kind: 'facts'; mmsi: Mmsi; facts: Transp
 export type AisMessage = PositionReport | TransponderFactsMessage
 
 /**
- * Where AIS messages come from: a Capture replay now, the live aisstream socket later. The rest of
- * the worker can't tell which one runs.
+ * Where AIS messages come from: a Capture replay or the live aisstream socket. The rest of the
+ * worker can't tell which one runs.
  */
 export type FeedSource = {
-  start(onMessage: (message: AisMessage) => void): void
+  /** Calls `onMessage` with each parsed message, and `onReceived` once per raw aisstream message,
+   * junk that yields nothing included. */
+  start(onMessage: (message: AisMessage) => void, onReceived?: () => void): void
   stop(): void
 }

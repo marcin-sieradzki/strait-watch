@@ -270,6 +270,22 @@ describe('/health', () => {
     first.close()
   })
 
+  it('counts every raw aisstream message in the age, junk that yields nothing included', async () => {
+    const lines = HANDFUL.trim().split('\n')
+    const junk = JSON.stringify({
+      receivedAt: '2026-11-28T12:00:07.000Z',
+      message: {
+        MessageType: 'PositionReport',
+        Message: { PositionReport: { UserID: 992191234 } },
+      },
+    })
+    const { clock, healthUrl } = await startWorker({ capture: [...lines, junk].join('\n') })
+    clock.advance(7_250)
+    const health = (await (await fetch(healthUrl)).json()) as HealthReport
+    // The last parsed message came at 5 s; the junk one at 7 s.
+    expect(health.lastMessageAgeMs).toBe(250)
+  })
+
   it('still answers 200 when the feed has gone quiet, with the age in the body', async () => {
     const { clock, healthUrl } = await startWorker()
     clock.advance(6_000 + 10 * 60_000)

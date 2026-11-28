@@ -4,13 +4,7 @@ import { WebSocketServer } from 'ws'
 import { WATCH_AREA } from '@strait-watch/ais'
 import type { AisMessage } from './feed-source.ts'
 import type { LogEntry } from './log.ts'
-import {
-  AISSTREAM_URL,
-  liveSource,
-  type OpenSocket,
-  type SocketEvents,
-  wsSocket,
-} from './live-source.ts'
+import { liveSource, type OpenSocket, type SocketEvents, wsSocket } from './live-source.ts'
 import { manualClock } from './testing/manual-clock.ts'
 
 /** A stand-in for aisstream: every socket the source opens, with the server's side of it. */
@@ -91,7 +85,6 @@ describe('the live aisstream Feed Source', () => {
     expect(aisstream.sockets).toHaveLength(1)
     const socket = aisstream.last()
     expect(socket.url).toBe('wss://stream.aisstream.io/v0/stream')
-    expect(AISSTREAM_URL).toBe(socket.url)
     expect(socket.sent).toEqual([])
 
     socket.open()
@@ -134,6 +127,25 @@ describe('the live aisstream Feed Source', () => {
         navStatus: 0,
       },
     ])
+  })
+
+  it('reports each raw AIS message as received, junk included, but not the confirmation', () => {
+    const clock = manualClock()
+    const aisstream = fakeAisstream()
+    let received = 0
+    liveSource({ apiKey: 'k', openSocket: aisstream.openSocket, clock }).start(
+      () => {},
+      () => received++,
+    )
+    aisstream.last().open()
+    aisstream.last().receive(CONFIRMATION)
+    aisstream.last().receive(KATTEGAT_REPORT)
+    const { PositionReport } = KATTEGAT_REPORT.Message
+    aisstream.last().receive({
+      ...KATTEGAT_REPORT,
+      Message: { PositionReport: { ...PositionReport, UserID: 992191234 } },
+    })
+    expect(received).toBe(2)
   })
 
   it('reconnects with exponential backoff capped at a minute, never holding two sockets', () => {
