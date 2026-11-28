@@ -1,0 +1,19 @@
+.screen {
+  position: fixed;
+  inset: 0;
+}
+
+.stage {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+
+.credits {
+  position: absolute;
+  right: max(var(--perron-space-200), env(safe-area-inset-right, 0px));
+  bottom: max(var(--perron-space-200), env(safe-area-inset-bottom, 0px));
+  left: max(var(--perron-space-200), env(safe-area-inset-left, 0px));
+  inline-size: fit-content;
+  margin-inline-start: auto;
+}

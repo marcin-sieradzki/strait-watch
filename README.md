@@ -24,3 +24,21 @@ A live 3D view of ship traffic in Danish waters. A stippled point-cloud overview
 - Work is done when `npm run check` passes (types, lint, unit tests). Vercel deploys `web` from main, and a GitHub Action runs `fly deploy` for the worker when `worker/` or `ais/` change on main. Playwright runs on Marcin's computer.
 - A credit line is always visible: "AIS: aisstream.io · Map © OpenStreetMap contributors · Elevation: AWS Terrain Tiles" (OSM's ODbL requires it).
 - Phones are supported in v1: a thinner Overview cloud (about a quarter of the points) and the Vessel card as a bottom sheet.
+
+## Repo layout and scripts
+
+Node 22 (`.nvmrc`). npm workspaces, each with its own `typecheck` and `test` scripts that the root runs:
+
+- `ais`: the shared geo module (`ais/src/geo.ts`: UTM 32N projection, scene origin, Watch Area and Strait registry), and later the AIS message and Vessel types.
+- `bake`: the terrain bake (a stub until ticket #5).
+- `web`: the Next.js app.
+
+| Script          | What it does                                                          |
+| --------------- | --------------------------------------------------------------------- |
+| `npm run dev`   | Runs the web app locally.                                             |
+| `npm run build` | Builds the web app for production.                                    |
+| `npm run check` | Types, lint, format check and unit tests in every workspace: the bar. |
+
+## Deploying
+
+Vercel deploys `web` from main to `strait-watch.marcinsieradzki.com`. The Vercel project's root directory is `web`; Vercel installs the workspaces from the repo root and detects Next.js, so it needs no `vercel.json`.
