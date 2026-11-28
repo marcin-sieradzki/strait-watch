@@ -155,4 +155,70 @@ describe('the worker replaying a Capture', () => {
       length: 12,
     })
   })
+
+  it('replays on the original time gaps of the Capture divided by the speed factor', async () => {
+    const { clock, url } = await startWorker({ speed: 10 })
+    clock.advance(300)
+
+    const stream = await openStream(url)
+    const snapshot = eventOf<SnapshotEvent>(await stream.next(), 'snapshot')
+    stream.close()
+
+    // 300 ms at 10x is the Capture's first 3 seconds: the Class B extended report at 4 s is not in.
+    expect(snapshot.vessels.map((v) => v.mmsi).sort()).toEqual([219000001, 219000004, 265000002])
+  })
+
+  it('sends a heartbeat comment every 15 seconds, and no batch while nothing changes', async () => {
+    const { clock, url } = await startWorker()
+    clock.advance(10_000)
+    const stream = await openStream(url)
+    await stream.next() // snapshot
+
+    clock.advance(4_999)
+    clock.advance(1)
+    expect(await stream.next()).toEqual({ kind: 'comment', text: 'ping' })
+    clock.advance(15_000)
+    expect(await stream.next()).toEqual({ kind: 'comment', text: 'ping' })
+    stream.close()
+  })
+})
+
+describe('origins', () => {
+  it.each([
+    'https://strait-watch.marcinsieradzki.com',
+    'https://strait-watch-git-feature-x-someteam.vercel.app',
+    'https://strait-watch-a1b2c3d4e-someteam.vercel.app',
+    'http://localhost:3000',
+    'http://localhost:51234',
+  ])('lets %s connect, echoing it back for CORS', async (origin) => {
+    const { url } = await startWorker()
+    const stream = await openStream(url, { Origin: origin })
+    expect(stream.status).toBe(200)
+    expect(stream.headers.get('access-control-allow-origin')).toBe(origin)
+    expect(stream.headers.get('vary')).toBe('Origin')
+    expect(await stream.next()).toMatchObject({ kind: 'event', event: 'snapshot' })
+    stream.close()
+  })
+
+  it.each([
+    'https://evil.example.com',
+    'https://strait-watch.marcinsieradzki.com.evil.example.com',
+    'http://strait-watch.marcinsieradzki.com',
+    'https://other-project-git-main-someteam.vercel.app',
+    'https://localhost:3000',
+  ])('refuses %s', async (origin) => {
+    const { url } = await startWorker()
+    const res = await fetch(url, { headers: { Origin: origin } })
+    expect(res.status).toBe(403)
+    expect(res.headers.get('access-control-allow-origin')).toBeNull()
+    expect(res.headers.get('content-type') ?? '').not.toMatch(/event-stream/)
+  })
+
+  it('serves a client that sends no Origin (curl, health checks) without CORS headers', async () => {
+    const { url } = await startWorker()
+    const stream = await openStream(url)
+    expect(stream.status).toBe(200)
+    expect(stream.headers.get('access-control-allow-origin')).toBeNull()
+    stream.close()
+  })
 })

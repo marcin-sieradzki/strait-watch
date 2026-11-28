@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { createBroadcaster } from './broadcaster.ts'
 import { systemClock, type Clock } from './clock.ts'
 import type { FeedSource } from './feed-source.ts'
+import { originPolicyFromEnv, type OriginPolicy } from './origins.ts'
 import { createVesselRegistry } from './vessel-registry.ts'
 
 export type Worker = {
@@ -17,15 +18,21 @@ export type Worker = {
 export function createWorker({
   source,
   clock = systemClock,
+  allowOrigin = originPolicyFromEnv({}),
 }: {
   source: FeedSource
   clock?: Clock
+  /** Which browser origins may connect; the defaults when left out. */
+  allowOrigin?: OriginPolicy
 }): Worker {
   const registry = createVesselRegistry({ clock })
   const broadcaster = createBroadcaster({ registry, clock })
 
-  const routes: Record<string, (req: IncomingMessage, res: ServerResponse) => void> = {
-    '/events': (_req, res) => broadcaster.connect(res),
+  const routes: Record<
+    string,
+    (req: IncomingMessage, res: ServerResponse, cors: Record<string, string>) => void
+  > = {
+    '/events': (_req, res, cors) => broadcaster.connect(res, cors),
   }
 
   const server = createServer((req, res) => {
@@ -35,7 +42,13 @@ export function createWorker({
       res.writeHead(404).end()
       return
     }
-    route(req, res)
+    // Browsers send Origin; curl and health checks don't, and are served without CORS headers.
+    const origin = req.headers.origin
+    if (origin !== undefined && !allowOrigin(origin)) {
+      res.writeHead(403, { Vary: 'Origin' }).end()
+      return
+    }
+    route(req, res, origin ? { 'Access-Control-Allow-Origin': origin, Vary: 'Origin' } : {})
   })
 
   return {
