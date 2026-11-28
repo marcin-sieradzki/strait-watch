@@ -29,7 +29,11 @@ export type GlyphLens = {
 }
 
 /** Metres a CSS pixel spans at the glyph's distance. */
-function metresPerPixel({ fov, viewportHeight, distance }: GlyphLens): number {
+export function metresPerPixel({
+  fov,
+  viewportHeight,
+  distance,
+}: Pick<GlyphLens, 'fov' | 'viewportHeight' | 'distance'>): number {
   return (2 * distance * Math.tan((fov * Math.PI) / 360)) / viewportHeight
 }
 

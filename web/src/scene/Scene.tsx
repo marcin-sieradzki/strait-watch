@@ -31,7 +31,7 @@ import {
   positionOf,
   type Flight,
 } from './flight.ts'
-import { followShift } from './follow.ts'
+import { followAim, followShift } from './follow.ts'
 import { limitCloseUpOrbit, limitOrbit, stepOrbit } from './orbit.ts'
 import { overviewCamera, placeCamera } from './overview-camera.ts'
 import { PAPER } from './paper.ts'
@@ -54,7 +54,8 @@ const CLOSE_UP_EDGE_FADE = 2_000
 /** Seconds for a Close-up to fade in once the camera has arrived, and out as it leaves. */
 const FADE_IN_SECONDS = 1.2
 const FADE_OUT_SECONDS = 0.5
-/** In a Close-up Vessels draw at true length (or their class's default), however small on screen. */
+/** In a Close-up Vessels draw at true length (or their class's default), however small on screen,
+ * all but the picked one (PICKED_MIN_PIXELS). */
 const CLOSE_UP_MIN_PIXELS = 0
 
 export type SceneProps = {
@@ -77,6 +78,9 @@ export type SceneProps = {
   onPickVessel: (mmsi: Mmsi) => void
   /** The Vessel under the mouse, or null off every Vessel. */
   onHoverVessel: (hover: VesselHover | null) => void
+  /** The Vessel Card beside the scene (null when it is a bottom sheet): the follow keeps the
+   * picked Vessel centred in the part of the canvas it leaves uncovered. */
+  coverRef?: RefObject<HTMLElement | null> | null
 }
 
 /**
@@ -95,6 +99,7 @@ export function Scene({
   vessels,
   onPickVessel,
   onHoverVessel,
+  coverRef = null,
 }: SceneProps) {
   const meshes = useRef<readonly InstancedMesh[] | null>(null)
   // Removed Vessels stay drawn while they fade out; only those the store still holds can be picked.
@@ -120,6 +125,7 @@ export function Scene({
         veilRef={veilRef}
         crossfade={fade.crossfade}
         meshesRef={meshes}
+        coverRef={coverRef}
       />
       <StraitMarkers markersRef={markersRef} />
       <mesh position={SEA_CENTRE} rotation-x={-Math.PI / 2}>
@@ -145,6 +151,7 @@ export function Scene({
       <VesselLayer
         store={vessels}
         minPixels={view.kind === 'closeUp' ? CLOSE_UP_MIN_PIXELS : OVERVIEW_MIN_PIXELS}
+        picked={picked}
         meshesRef={meshes}
       />
       <PickedHighlight meshesRef={meshes} picked={picked} />
@@ -201,8 +208,8 @@ function CloseUpPoints({
  * the view (orbit.ts). When the view starts a flight it flies the camera (flight.ts) with orbiting
  * off, and reports `arrive` on landing; in a Close-up it reports `zoom` once the camera has pulled
  * out past the distance that leaves it. Outside a flight it softly follows the picked Vessel's
- * glyph (follow.ts), which centres the Overview on it too. Fog and clipping planes follow the
- * camera's distance, as in the prototype.
+ * glyph (follow.ts), after a flight into a Close-up too, centring it in the canvas the Vessel Card
+ * leaves uncovered. Fog and clipping planes follow the camera's distance, as in the prototype.
  */
 function CameraRig({
   view,
@@ -211,6 +218,7 @@ function CameraRig({
   veilRef,
   crossfade,
   meshesRef,
+  coverRef,
 }: {
   view: ViewState
   onViewEvent: (event: ViewEvent) => void
@@ -218,8 +226,12 @@ function CameraRig({
   veilRef: RefObject<HTMLElement | null>
   crossfade: CloseUpCrossfade
   meshesRef: RefObject<readonly InstancedMesh[] | null>
+  coverRef: RefObject<HTMLElement | null> | null
 }) {
-  const followed = useMemo(() => ({ at: new Vector3(), shift: new Vector3() }), [])
+  const followed = useMemo(
+    () => ({ at: new Vector3(), aim: new Vector3(), shift: new Vector3() }),
+    [],
+  )
   const camera = useThree((state) => state.camera)
   const element = useThree((state) => state.gl.domElement)
   const orbit = useRef<OrbitControls | null>(null)
@@ -308,8 +320,9 @@ function CameraRig({
       const picked = pickedVessel(now.view)
       const meshes = meshesRef.current
       if (picked !== null && meshes && drawnAt(meshes, picked, followed.at) !== null) {
-        const { shift } = followed
-        followShift(controls.target, followed.at, delta, shift)
+        const { aim, shift } = followed
+        followAim(followed.at, lens, coveredRight(element, coverRef?.current ?? null), size, aim)
+        followShift(controls.target, aim, delta, shift)
         controls.target.add(shift)
         lens.position.add(shift)
       }
@@ -337,6 +350,14 @@ function CameraRig({
   })
 
   return null
+}
+
+/** How many CSS px of the canvas's right side `cover` hides (0 with none). */
+function coveredRight(canvas: HTMLElement, cover: HTMLElement | null): number {
+  if (!cover) return 0
+  const canvasBox = canvas.getBoundingClientRect()
+  const coverBox = cover.getBoundingClientRect()
+  return Math.min(Math.max(canvasBox.right - coverBox.left, 0), canvasBox.width / 2)
 }
 
 /**

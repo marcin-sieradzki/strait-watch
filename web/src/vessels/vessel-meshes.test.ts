@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { INSTANCE_OPACITY } from './instance-opacity.ts'
 import { drawnVessel } from './testing/vessel.ts'
 import { testView } from './testing/view.ts'
-import { createVesselMeshes, type VesselMeshData } from './vessel-meshes.ts'
+import { PICKED_MIN_PIXELS, createVesselMeshes, type VesselMeshData } from './vessel-meshes.ts'
 
 describe('Vessel meshes', () => {
   it('draws each Vessel into its Vessel Class’s mesh, MMSI by instance', () => {
@@ -72,6 +72,31 @@ describe('Vessel meshes', () => {
     expect(drawn.z / metresPerPixel).toBeCloseTo(14, 1)
     expect(drawn.x / metresPerPixel).toBeGreaterThanOrEqual(3.99)
     expect(drawn.y).toBeCloseTo(modelled.y * 100, 3)
+    meshes.dispose()
+  })
+})
+
+describe('Vessel meshes, the picked Vessel', () => {
+  it('draws the picked Vessel at least 10 px long while the others stay at true length', () => {
+    const meshes = createVesselMeshes()
+    // 50 km up, 31.17 m a pixel: a 106 m ferry is about 3.4 px at true length.
+    const metresPerPixel = 31.166
+    meshes.draw(
+      [
+        drawnVessel(219622000, { vesselClass: 'passenger', heading: 0, length: 106 }),
+        drawnVessel(219000002, { vesselClass: 'passenger', heading: 0, length: 106 }),
+      ],
+      { ...testView(50_000, 0), picked: 219622000 },
+    )
+    const mesh = meshes.meshes[2]!
+    const matrix = new Matrix4()
+    const length = (index: number) => {
+      mesh.getMatrixAt(index, matrix)
+      return new Vector3().setFromMatrixScale(matrix).z
+    }
+    expect(length(0) / metresPerPixel).toBeCloseTo(PICKED_MIN_PIXELS, 1)
+    expect(PICKED_MIN_PIXELS).toBeGreaterThanOrEqual(10)
+    expect(length(1)).toBeCloseTo(106, 3)
     meshes.dispose()
   })
 })

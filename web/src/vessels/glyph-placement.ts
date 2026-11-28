@@ -1,4 +1,4 @@
-import { toScene, type Vessel } from '@strait-watch/ais'
+import { toScene, type Mmsi, type Vessel } from '@strait-watch/ais'
 import { PerspectiveCamera, Vector3, type Camera } from 'three'
 import { FOV } from '../scene/frame.ts'
 import { seaLevelPoint } from '../scene/space.ts'
@@ -15,6 +15,9 @@ export type VesselView = {
   viewportHeight: number
   /** The shortest a glyph may look on screen, CSS px. */
   minPixels: number
+  /** The picked Vessel, drawn never shorter on screen than `PICKED_MIN_PIXELS`, so it shows in a
+   * Close-up where the others are at true length. */
+  picked?: Mmsi | null
 }
 
 /**

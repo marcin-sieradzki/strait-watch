@@ -2,6 +2,7 @@
 
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, type RefObject } from 'react'
+import type { Mmsi } from '@strait-watch/ais'
 import type { InstancedMesh } from 'three'
 import type { VesselStore } from '../feed/vessel-store.ts'
 import { createDrawnVessels } from './drawn-vessels.ts'
@@ -17,11 +18,14 @@ import { createWakeMesh } from './wake-mesh.ts'
 export function VesselLayer({
   store,
   minPixels = OVERVIEW_MIN_PIXELS,
+  picked = null,
   meshesRef,
 }: {
   store: VesselStore
   /** The shortest a glyph may look on screen, CSS px. */
   minPixels?: number
+  /** The picked Vessel, never drawn shorter than `PICKED_MIN_PIXELS`. */
+  picked?: Mmsi | null
   /** Handed the glyph meshes, for picking and the picked Vessel's highlight (picking/). */
   meshesRef?: RefObject<readonly InstancedMesh[] | null>
 }) {
@@ -42,7 +46,7 @@ export function VesselLayer({
   useFrame(({ camera, size }) => {
     // Date.now() is the clock the Feed Client stamps events with, so serverNow lines up.
     const vessels = drawn.frame(store, Date.now())
-    const view = { camera, viewportHeight: size.height, minPixels }
+    const view = { camera, viewportHeight: size.height, minPixels, picked }
     meshes.draw(vessels, view)
     wakes.draw(vessels, view)
   })

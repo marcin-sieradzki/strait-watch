@@ -3,7 +3,7 @@
 import { FactList, Section, Tag } from '@mylder/perron'
 import { DetailPanel } from '@mylder/perron/patterns'
 import type { Mmsi, Vessel } from '@strait-watch/ais'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type Ref } from 'react'
 import type { VesselStore } from '../feed/vessel-store.ts'
 import styles from './VesselCard.module.css'
 import { motionFacts, transponderFacts, vesselTitle, voyageFacts } from './vessel-facts.ts'
@@ -59,6 +59,7 @@ export function VesselCard({
   anchor = 'right',
   onClose,
   onEscape,
+  panelRef,
 }: {
   store: VesselStore
   mmsi: Mmsi
@@ -68,6 +69,8 @@ export function VesselCard({
   onClose: () => void
   /** Esc, pressed while the Card is open. */
   onEscape: () => void
+  /** The panel's element, for the scene to keep the picked Vessel clear of it. */
+  panelRef?: Ref<HTMLDivElement>
 }) {
   const vessel = useLastKnown(store, mmsi)
   const now = useNow()
@@ -79,6 +82,7 @@ export function VesselCard({
   return (
     <DetailPanel
       open
+      ref={panelRef}
       anchor={anchor}
       title={vesselTitle(vessel)}
       className={styles.card}

@@ -18,6 +18,9 @@ export const VESSEL_CLASSES: readonly VesselClass[] = ['cargo', 'tanker', 'passe
 /** The shortest a glyph may look in the Overview, CSS px bow to stern. */
 export const OVERVIEW_MIN_PIXELS = 14
 
+/** The shortest the picked Vessel's glyph may look in any view, CSS px bow to stern. */
+export const PICKED_MIN_PIXELS = 10
+
 /** What each mesh's `userData` carries: the MMSI drawn at each instance index, for picking. */
 export type VesselMeshData = { vesselClass: VesselClass; mmsis: Mmsi[] }
 
@@ -81,7 +84,11 @@ export function createVesselMeshes(): VesselMeshes {
         data.mmsis.length = count
         for (let i = 0; i < count; i++) {
           const vessel = group[i]!
-          placeGlyph(vessel, view, position, scale)
+          const lens =
+            vessel.mmsi === view.picked && view.minPixels < PICKED_MIN_PIXELS
+              ? { ...view, minPixels: PICKED_MIN_PIXELS }
+              : view
+          placeGlyph(vessel, lens, position, scale)
           rotation.setFromAxisAngle(up, glyphYaw(vessel) ?? 0)
           mesh.setMatrixAt(i, matrix.compose(position, rotation, scale))
           data.mmsis[i] = vessel.mmsi

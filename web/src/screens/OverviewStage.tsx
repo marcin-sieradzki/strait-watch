@@ -48,6 +48,7 @@ export function OverviewStage() {
   const reducedMotion = useReducedMotion()
   const phone = usePhoneViewport()
   const veil = useRef<HTMLDivElement | null>(null)
+  const card = useRef<HTMLDivElement | null>(null)
   const markers = useRef(new Map<StraitId, HTMLElement>())
   const feed = useFeed()
   const notice = useFeedNotice(feed.client)
@@ -77,6 +78,7 @@ export function OverviewStage() {
         vessels={feed.store}
         onPickVessel={pickVessel}
         onHoverVessel={hover}
+        coverRef={phone ? null : card}
       />
       <VesselHoverName store={feed.store} reporterRef={hoverName} />
       <div ref={veil} className={styles.veil} style={VEIL_STYLE} aria-hidden />
@@ -108,6 +110,7 @@ export function OverviewStage() {
           anchor={phone ? 'bottom' : 'right'}
           onClose={closeCard}
           onEscape={escape}
+          panelRef={card}
         />
       )}
     </div>

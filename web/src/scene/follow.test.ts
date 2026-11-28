@@ -1,6 +1,7 @@
-import { Vector3 } from 'three'
+import { PerspectiveCamera, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
-import { FOLLOW_HALF_LIFE, followShift } from './follow.ts'
+import { FOLLOW_HALF_LIFE, followAim, followShift } from './follow.ts'
+import { FOV, standSouthOf } from './frame.ts'
 
 describe('following a picked Vessel', () => {
   it('closes half the gap between the camera’s target and the Vessel each half-life', () => {
@@ -29,5 +30,33 @@ describe('following a picked Vessel', () => {
   it('takes about a second to close half the gap', () => {
     expect(FOLLOW_HALF_LIFE).toBeGreaterThan(0.3)
     expect(FOLLOW_HALF_LIFE).toBeLessThan(2)
+  })
+})
+
+describe('where the follow aims', () => {
+  const canvas = { width: 1_200, height: 800 }
+  /** A Close-up's camera, 20 km out and tilted, looking at the target. */
+  function closeUpCamera(target: Vector3) {
+    const camera = new PerspectiveCamera(FOV, canvas.width / canvas.height, 10, 1e6)
+    standSouthOf(camera, target, 20_000, 1.12)
+    return camera
+  }
+  /** The Vessel's x on the canvas, CSS px from the left. */
+  function screenX(camera: PerspectiveCamera, vessel: Vector3) {
+    return ((vessel.clone().project(camera).x + 1) / 2) * canvas.width
+  }
+
+  it('is the Vessel itself when nothing covers the canvas', () => {
+    const vessel = new Vector3(3_000, 0, -2_000)
+    const aim = followAim(vessel, closeUpCamera(new Vector3()), 0, canvas)
+    expect(aim.toArray()).toEqual(vessel.toArray())
+  })
+
+  it('centres the Vessel in the part of the canvas the Card on the right leaves uncovered', () => {
+    const vessel = new Vector3(3_000, 0, -2_000)
+    const aim = followAim(vessel, closeUpCamera(vessel), 364, canvas)
+    expect(aim.y).toBe(0)
+    // Once the camera has followed onto the aim, the Vessel is halfway across the uncovered 836 px.
+    expect(screenX(closeUpCamera(aim), vessel)).toBeCloseTo((1_200 - 364) / 2, 0)
   })
 })
