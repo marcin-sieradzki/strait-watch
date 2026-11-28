@@ -56,6 +56,14 @@
   pointer-events: none;
 }
 
+/* On a phone (PHONE_VIEWPORT in terrain/overview-file.ts) the credit line wraps to two or three
+   lines, so the notice sits higher, clear of it. */
+@media (max-width: 600px), (max-height: 500px) {
+  .notice {
+    bottom: calc(max(var(--perron-space-200), env(safe-area-inset-bottom, 0px)) + 4.5rem);
+  }
+}
+
 .notice > * {
   inline-size: min(24rem, 100%);
   pointer-events: auto;

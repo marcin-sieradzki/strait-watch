@@ -46,6 +46,9 @@ function useLastKnown(store: VesselStore, mmsi: Mmsi): Vessel | undefined {
  * leaves the store it keeps showing what was last known. Give it `key={mmsi}`. No load estimate: the stream carries no
  * design draught to estimate it from.
  *
+ * It is a dialog named by its heading, the Vessel's name, with its close button in the Tab order.
+ * `anchor` is `bottom` on a phone (usePhoneViewport), where it is a bottom sheet over the scene.
+ *
  * Esc is the view state machine's (Card first, then the Close-up). The panel swallows the Esc it
  * dismisses on, so it is handed on as `onEscape` and marked handled, which keeps the view's own
  * Esc listener (useView) from counting it twice. The close button calls `onClose`.
@@ -53,11 +56,14 @@ function useLastKnown(store: VesselStore, mmsi: Mmsi): Vessel | undefined {
 export function VesselCard({
   store,
   mmsi,
+  anchor = 'right',
   onClose,
   onEscape,
 }: {
   store: VesselStore
   mmsi: Mmsi
+  /** `right` beside the scene; `bottom`, a bottom sheet, on a phone. */
+  anchor?: 'right' | 'bottom'
   /** The close button. */
   onClose: () => void
   /** Esc, pressed while the Card is open. */
@@ -73,6 +79,7 @@ export function VesselCard({
   return (
     <DetailPanel
       open
+      anchor={anchor}
       title={vesselTitle(vessel)}
       className={styles.card}
       onClose={(event, reason) => {

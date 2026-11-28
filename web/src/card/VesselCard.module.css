@@ -1,3 +1,4 @@
-.card {
+/* Beside the scene; on a phone the bottom sheet spans the screen (Perron's Sheet). */
+.card[data-anchor='right'] {
   inline-size: min(22rem, 100vw);
 }

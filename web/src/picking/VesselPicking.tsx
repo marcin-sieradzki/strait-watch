@@ -4,7 +4,7 @@ import type { Mmsi } from '@strait-watch/ais'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import { Raycaster, Vector2, type InstancedMesh } from 'three'
-import { vesselAt } from './vessel-at.ts'
+import { vesselAt, vesselNear } from './vessel-at.ts'
 
 /** The Vessel under a mouse pointer, and where the pointer is (client px), for its hover name. */
 export type VesselHover = { mmsi: Mmsi; clientX: number; clientY: number }
@@ -13,8 +13,22 @@ export type VesselHover = { mmsi: Mmsi; clientX: number; clientY: number }
 const CLICK_SLOP = 5
 
 /**
+ * How far (CSS px) from a glyph's centre a tap still picks it when it misses the glyph: about half
+ * a fingertip, so a finger can pick a glyph a few px long.
+ */
+export const TOUCH_HIT_RADIUS = 22
+
+/**
+ * The same for a mouse: small, but enough to pick a Vessel a few px long in a Close-up, where
+ * Vessels are drawn at true length.
+ */
+export const MOUSE_HIT_RADIUS = 6
+
+/**
  * Picking in the scene: on a click or tap (a press that didn't drag) it raycasts the Vessel
- * Layer's meshes (vessel-at.ts) and reports the Vessel hit to `onPick`; as a mouse moves it
+ * Layer's meshes (vessel-at.ts) and reports the Vessel hit to `onPick`, or, when the ray misses
+ * every glyph, the one drawn nearest within the pointer's hit radius (a finger's is larger than a
+ * mouse's); as a mouse moves it
  * reports the Vessel under it to `onHover` (null off every Vessel) and shows a pointer cursor.
  * Only Vessels `accept` lets through count. Renders nothing.
  */
@@ -44,7 +58,7 @@ export function VesselPicking({
 
   useEffect(() => {
     const ndc = new Vector2()
-    const hit = (clientX: number, clientY: number) => {
+    const hit = (clientX: number, clientY: number, radius: number) => {
       const meshes = meshesRef.current
       if (!meshes) return null
       const box = element.getBoundingClientRect()
@@ -52,8 +66,12 @@ export function VesselPicking({
         ((clientX - box.left) / box.width) * 2 - 1,
         -((clientY - box.top) / box.height) * 2 + 1,
       )
-      raycaster.setFromCamera(ndc, latest.current.camera)
-      return vesselAt(meshes, raycaster, latest.current.accept)
+      const now = latest.current
+      raycaster.setFromCamera(ndc, now.camera)
+      return (
+        vesselAt(meshes, raycaster, now.accept) ??
+        vesselNear(meshes, now.camera, ndc, box, radius, now.accept)
+      )
     }
     let press: { x: number; y: number } | null = null
     const onDown = (event: PointerEvent) => {
@@ -64,7 +82,8 @@ export function VesselPicking({
       press = null
       if (!start || !event.isPrimary) return
       if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > CLICK_SLOP) return
-      const mmsi = hit(event.clientX, event.clientY)
+      const radius = event.pointerType === 'mouse' ? MOUSE_HIT_RADIUS : TOUCH_HIT_RADIUS
+      const mmsi = hit(event.clientX, event.clientY, radius)
       if (mmsi !== null) latest.current.onPick(mmsi)
     }
     const onMove = (event: PointerEvent) => {
@@ -83,7 +102,7 @@ export function VesselPicking({
       const at = pointer.current
       if (!at) return
       pointer.current = null
-      const mmsi = hit(at.clientX, at.clientY)
+      const mmsi = hit(at.clientX, at.clientY, MOUSE_HIT_RADIUS)
       if (mmsi === hovered.current) return
       hovered.current = mmsi
       element.style.cursor = mmsi === null ? '' : 'pointer'

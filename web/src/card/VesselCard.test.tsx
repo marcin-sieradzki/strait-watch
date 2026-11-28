@@ -33,7 +33,7 @@ const ferry = testVessel(219_000_001, {
   draught: 5.3,
 })
 
-function renderCard(vessel = ferry) {
+function renderCard(vessel = ferry, anchor?: 'right' | 'bottom') {
   const store = createVesselStore()
   // The browser's clock matches the server's.
   store.applySnapshot({ serverTime: T0, vessels: [vessel] }, T0)
@@ -41,7 +41,13 @@ function renderCard(vessel = ferry) {
   const onEscape = vi.fn<() => void>()
   render(
     <PerronProvider locale="en">
-      <VesselCard store={store} mmsi={vessel.mmsi} onClose={onClose} onEscape={onEscape} />
+      <VesselCard
+        store={store}
+        mmsi={vessel.mmsi}
+        anchor={anchor}
+        onClose={onClose}
+        onEscape={onEscape}
+      />
     </PerronProvider>,
   )
   return {
@@ -126,6 +132,26 @@ describe('the Vessel Card', () => {
     )
     expect(fact(card, 'Speed')).toBe('3.0 kn')
     expect(fact(card, 'Last report')).toBe('Just now')
+  })
+
+  it('is labelled by the heading with the Vessel’s name', () => {
+    const { card } = renderCard()
+    const label = document.getElementById(card.getAttribute('aria-labelledby') ?? '')
+    expect(label?.textContent).toBe('HAMLET')
+    expect(card.contains(label)).toBe(true)
+  })
+
+  it('has its close button in the Tab order', () => {
+    const { card } = renderCard()
+    const close = within(card).getByRole('button', { name: 'Close' })
+    expect(close.tabIndex).toBe(0)
+    expect(close.hasAttribute('disabled')).toBe(false)
+  })
+
+  it('slides in beside the scene, or up from the bottom as a sheet on a phone', () => {
+    expect(renderCard().card.getAttribute('data-anchor')).toBe('right')
+    cleanup()
+    expect(renderCard(ferry, 'bottom').card.getAttribute('data-anchor')).toBe('bottom')
   })
 
   it('closes on its close button', () => {

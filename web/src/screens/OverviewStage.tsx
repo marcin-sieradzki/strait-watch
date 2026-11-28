@@ -14,6 +14,7 @@ import { useCloseUp } from '../terrain/useCloseUp.ts'
 import { useOverviewFile } from '../terrain/useOverviewFile.ts'
 import { useTerrain } from '../terrain/useTerrain.ts'
 import { useReducedMotion } from '../view/useReducedMotion.ts'
+import { usePhoneViewport } from '../view/usePhoneViewport.ts'
 import { useView } from '../view/useView.ts'
 import { pickedVessel, viewedStrait } from '../view/view.ts'
 import { CloseUpPanel } from './CloseUpPanel.tsx'
@@ -35,7 +36,8 @@ const Scene = dynamic(() => import('../scene/Scene.tsx').then((m) => m.Scene), {
  * state and `data-picked` the picked Vessel's MMSI, for the journeys in `e2e/`.
  *
  * Clicking a Vessel goes through `pickVessel` (usePickVessel), the one pick path a search result
- * takes too; the picked Vessel's Card shows until it is closed, by its button or Esc.
+ * takes too; the picked Vessel's Card shows until it is closed, by its button or Esc. On a phone
+ * the Card is a bottom sheet.
  */
 export function OverviewStage() {
   const terrain = useTerrain(useOverviewFile(), OVERVIEW_LOOK)
@@ -43,6 +45,7 @@ export function OverviewStage() {
   const strait = viewedStrait(view)
   const closeUp = useCloseUp(strait)
   const reducedMotion = useReducedMotion()
+  const phone = usePhoneViewport()
   const veil = useRef<HTMLDivElement | null>(null)
   const markers = useRef(new Map<StraitId, HTMLElement>())
   const feed = useFeed()
@@ -100,6 +103,7 @@ export function OverviewStage() {
           key={picked}
           store={feed.store}
           mmsi={picked}
+          anchor={phone ? 'bottom' : 'right'}
           onClose={closeCard}
           onEscape={escape}
         />

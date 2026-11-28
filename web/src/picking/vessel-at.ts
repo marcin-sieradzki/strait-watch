@@ -1,6 +1,6 @@
 import type { Mmsi } from '@strait-watch/ais'
 import { Matrix4, Quaternion, Vector3 } from 'three'
-import type { InstancedMesh, Intersection, Object3D, Raycaster } from 'three'
+import type { Camera, InstancedMesh, Intersection, Object3D, Raycaster } from 'three'
 import type { VesselMeshData } from '../vessels/vessel-meshes.ts'
 
 const hits: Intersection<Object3D>[] = []
@@ -39,6 +39,44 @@ export function vesselAt(
 const matrix = new Matrix4()
 const rotation = new Quaternion()
 const scale = new Vector3()
+const centre = new Vector3()
+
+/**
+ * The MMSI of the Vessel whose glyph is drawn nearest the pointer on screen, if within `radius` CSS
+ * px of it, or null: the invisible hit radius around each glyph, which a finger's tap needs where
+ * glyphs are a few px long (and a mouse in a Close-up, where Vessels are drawn at true length).
+ * `pointer` is in normalised device coordinates, as for a raycast; `canvas` is the canvas's size in
+ * CSS px. Distance is to the glyph's centre, read from the instance matrices, so it follows the
+ * drawn pose. Vessels behind the camera, and any `accept` turns down, don't count.
+ */
+export function vesselNear(
+  meshes: readonly InstancedMesh[],
+  camera: Camera,
+  pointer: { x: number; y: number },
+  canvas: { width: number; height: number },
+  radius: number,
+  accept: (mmsi: Mmsi) => boolean = () => true,
+): Mmsi | null {
+  let best: { distance: number; mmsi: Mmsi } | null = null
+  for (const mesh of meshes) {
+    const { mmsis } = mesh.userData as VesselMeshData
+    for (let i = 0; i < mesh.count; i++) {
+      const mmsi = mmsis[i]
+      if (mmsi === undefined) continue
+      mesh.getMatrixAt(i, matrix)
+      centre.setFromMatrixPosition(matrix).project(camera)
+      // Outside the depth range: behind the camera, or past its far plane.
+      if (centre.z < -1 || centre.z > 1) continue
+      const distance = Math.hypot(
+        ((centre.x - pointer.x) * canvas.width) / 2,
+        ((centre.y - pointer.y) * canvas.height) / 2,
+      )
+      if (distance <= radius && (!best || distance < best.distance) && accept(mmsi))
+        best = { distance, mmsi }
+    }
+  }
+  return best?.mmsi ?? null
+}
 
 /**
  * Where the Vessel Layer last drew this Vessel's glyph (scene metres, written into `out`) and its
