@@ -219,10 +219,12 @@ describe.each([
       expect(covers(shape, x, y), `${x}`).toBe(true)
     }
     // Everywhere else, every 50 m: no seam anywhere.
+    const sea: string[] = []
     for (let y = extent.minY + 25; y < extent.maxY; y += 50) {
       for (let x = extent.minX + 25; x < extent.maxX; x += 50) {
-        if (!covers(shape, x, y)) expect.fail(`${x}, ${y} is not land`)
+        if (!covers(shape, x, y)) sea.push(`${x}, ${y}`)
       }
     }
+    expect(sea).toEqual([])
   })
 })
