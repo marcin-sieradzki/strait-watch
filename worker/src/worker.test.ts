@@ -1,7 +1,13 @@
 import { readFileSync } from 'node:fs'
 import type { AddressInfo } from 'node:net'
 import { afterEach, describe, expect, it } from 'vitest'
-import type { BatchEvent, HealthReport, SnapshotEvent, Vessel } from '@strait-watch/ais'
+import {
+  WATCH_AREA,
+  type BatchEvent,
+  type HealthReport,
+  type SnapshotEvent,
+  type Vessel,
+} from '@strait-watch/ais'
 import { captureSource } from './capture.ts'
 import type { LogEntry } from './log.ts'
 import { createWorker, type Worker } from './worker.ts'
@@ -460,5 +466,27 @@ describe('the warm start', () => {
       lastReportAt: START + 5_000,
     })
     expect(vessels.get(219000004)).toMatchObject({ name: 'LILLE KARL', shipType: 72 })
+  })
+})
+
+describe('the worker replaying the recorded Watch Area Capture', () => {
+  it('snapshots hundreds of Vessels, every one inside the Watch Area, with names merged in for many', async () => {
+    const capture = readFileSync(new URL('./fixtures/watch-area.ndjson', import.meta.url), 'utf8')
+    const { clock, url } = await startWorker({ capture, speed: 1 })
+    clock.advance(9 * 60_000)
+
+    const stream = await openStream(url)
+    const { vessels } = eventOf<SnapshotEvent>(await stream.next(), 'snapshot')
+    stream.close()
+
+    expect(vessels.length).toBeGreaterThan(200)
+    const { minX, minY, maxX, maxY } = WATCH_AREA.utm
+    for (const v of vessels) {
+      expect(v.x).toBeGreaterThanOrEqual(minX)
+      expect(v.x).toBeLessThanOrEqual(maxX)
+      expect(v.y).toBeGreaterThanOrEqual(minY)
+      expect(v.y).toBeLessThanOrEqual(maxY)
+    }
+    expect(vessels.filter((v) => v.name !== null).length).toBeGreaterThan(100)
   })
 })
