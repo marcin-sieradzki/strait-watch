@@ -11,6 +11,7 @@ import {
 } from 'three'
 import { glyphLength, glyphYaw } from './glyph-pose.ts'
 import { GLYPH_COLOUR, glyphGeometry } from './glyphs.ts'
+import { withInstanceOpacity } from './instance-opacity.ts'
 
 export const VESSEL_CLASSES: readonly VesselClass[] = ['cargo', 'tanker', 'passenger', 'other']
 
@@ -39,7 +40,8 @@ export type VesselView = {
  */
 export type VesselMeshes = {
   meshes: readonly InstancedMesh[]
-  draw(vessels: readonly Vessel[], view: VesselView): void
+  /** Each Vessel at its `opacity` (drawn-vessels.ts), solid when it has none. */
+  draw(vessels: readonly (Vessel & { opacity?: number })[], view: VesselView): void
   dispose(): void
 }
 
@@ -53,9 +55,10 @@ export function createVesselMeshes(): VesselMeshes {
     mesh.count = 0
     const data: VesselMeshData = { vesselClass, mmsis: [] }
     mesh.userData = data
-    return { mesh, data, material }
+    const opacity = withInstanceOpacity(mesh, material)
+    return { mesh, data, material, opacity }
   })
-  const byClass = new Map<VesselClass, Vessel[]>()
+  const byClass = new Map<VesselClass, (Vessel & { opacity?: number })[]>()
   let grouped: readonly Vessel[] | null = null
 
   const matrix = new Matrix4()
@@ -78,7 +81,7 @@ export function createVesselMeshes(): VesselMeshes {
         }
       }
       const fov = camera instanceof PerspectiveCamera ? camera.fov : 28
-      for (const { mesh, data } of layers) {
+      for (const { mesh, data, opacity } of layers) {
         const group = byClass.get(data.vesselClass) ?? []
         const count = Math.min(group.length, CAPACITY)
         data.mmsis.length = count
@@ -96,9 +99,11 @@ export function createVesselMeshes(): VesselMeshes {
           scale.setScalar(length)
           mesh.setMatrixAt(i, matrix.compose(position, rotation, scale))
           data.mmsis[i] = vessel.mmsi
+          opacity.setX(i, vessel.opacity ?? 1)
         }
         mesh.count = count
         mesh.instanceMatrix.needsUpdate = true
+        opacity.needsUpdate = true
       }
     },
     dispose() {
