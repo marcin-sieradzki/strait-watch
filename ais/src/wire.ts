@@ -66,3 +66,10 @@ export const BATCH_INTERVAL_MS = 1_000
 
 /** How often the worker sends a heartbeat comment (`: ping`). */
 export const HEARTBEAT_INTERVAL_MS = 15_000
+
+/**
+ * What `GET /health` answers, always with status 200 so a quiet feed doesn't fail Fly's checks:
+ * how long since the last feed message (null before the first), and how many Vessels and
+ * browsers the worker holds.
+ */
+export type HealthReport = { lastMessageAgeMs: number | null; vessels: number; clients: number }

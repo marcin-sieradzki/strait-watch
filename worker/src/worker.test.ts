@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import type { AddressInfo } from 'node:net'
 import { afterEach, describe, expect, it } from 'vitest'
-import type { BatchEvent, SnapshotEvent, Vessel } from '@strait-watch/ais'
+import type { BatchEvent, HealthReport, SnapshotEvent, Vessel } from '@strait-watch/ais'
 import { captureSource } from './capture.ts'
 import { createWorker, type Worker } from './worker.ts'
 import { manualClock } from './testing/manual-clock.ts'
@@ -23,7 +23,8 @@ async function startWorker({ speed = 1 } = {}) {
   await new Promise<void>((resolve) => worker.server.listen(0, '127.0.0.1', resolve))
   const { port } = worker.server.address() as AddressInfo
   worker.start()
-  return { clock, url: `http://127.0.0.1:${port}/events` }
+  const base = `http://127.0.0.1:${port}`
+  return { clock, url: `${base}/events`, healthUrl: `${base}/health` }
 }
 
 function eventOf<T>(frame: SseFrame, name: string): T {
@@ -233,6 +234,45 @@ describe('Vessels that fall silent', () => {
     expect(snapshot.vessels).toEqual([])
   })
 })
+
+describe('/health', () => {
+  it('reports the age of the last feed message, the Vessel count and the browser count during a replay', async () => {
+    const { clock, url, healthUrl } = await startWorker()
+    clock.advance(2_500)
+    const first = await openStream(url)
+    const second = await openStream(url)
+    await first.next()
+    await second.next()
+
+    const res = await fetch(healthUrl)
+    expect(res.status).toBe(200)
+    expect(res.headers.get('content-type')).toMatch(/^application\/json/)
+    // The last message, Transponder Facts for 211000003, came at 2 s; two Vessels have reported.
+    expect(await res.json()).toEqual({ lastMessageAgeMs: 500, vessels: 2, clients: 2 })
+
+    second.close()
+    await waitFor(
+      async () => ((await (await fetch(healthUrl)).json()) as HealthReport).clients === 1,
+    )
+    first.close()
+  })
+
+  it('still answers 200 when the feed has gone quiet, with the age in the body', async () => {
+    const { clock, healthUrl } = await startWorker()
+    clock.advance(6_000 + 10 * 60_000)
+    const res = await fetch(healthUrl)
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({ lastMessageAgeMs: 10 * 60_000 + 1_000, vessels: 4 })
+  })
+})
+
+async function waitFor(check: () => Promise<boolean>) {
+  for (let i = 0; i < 100; i++) {
+    if (await check()) return
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  }
+  throw new Error('condition never held')
+}
 
 describe('origins', () => {
   it.each([

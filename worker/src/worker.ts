@@ -1,4 +1,5 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
+import type { HealthReport } from '@strait-watch/ais'
 import { createBroadcaster } from './broadcaster.ts'
 import { systemClock, type Clock } from './clock.ts'
 import type { FeedSource } from './feed-source.ts'
@@ -6,7 +7,8 @@ import { originPolicyFromEnv, type OriginPolicy } from './origins.ts'
 import { createVesselRegistry } from './vessel-registry.ts'
 
 export type Worker = {
-  /** The HTTP server: `GET /events` is the SSE stream. Call `listen` on it. */
+  /** The HTTP server: `GET /events` is the SSE stream, `GET /health` the HealthReport. Call
+   * `listen` on it. */
   server: Server
   /** Starts the Feed Source and the broadcast timers. */
   start(): void
@@ -27,12 +29,27 @@ export function createWorker({
 }): Worker {
   const registry = createVesselRegistry({ clock })
   const broadcaster = createBroadcaster({ registry, clock })
+  let lastMessageAt: number | null = null
 
   const routes: Record<
     string,
     (req: IncomingMessage, res: ServerResponse, cors: Record<string, string>) => void
   > = {
     '/events': (_req, res, cors) => broadcaster.connect(res, cors),
+    '/health': (_req, res, cors) => {
+      const health: HealthReport = {
+        lastMessageAgeMs: lastMessageAt === null ? null : clock.now() - lastMessageAt,
+        vessels: registry.size(),
+        clients: broadcaster.clientCount(),
+      }
+      res
+        .writeHead(200, {
+          'Content-Type': 'application/json',
+          'Cache-Control': 'no-store',
+          ...cors,
+        })
+        .end(JSON.stringify(health))
+    },
   }
 
   const server = createServer((req, res) => {
@@ -54,7 +71,10 @@ export function createWorker({
   return {
     server,
     start() {
-      source.start((message) => registry.apply(message))
+      source.start((message) => {
+        lastMessageAt = clock.now()
+        registry.apply(message)
+      })
       broadcaster.start()
     },
     stop() {
