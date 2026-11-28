@@ -114,17 +114,28 @@ export function toScene(x: number, y: number): Utm {
 
 export type StraitId = 'oresund' | 'storebaelt' | 'lillebaelt' | 'skagen'
 
-/** A Strait: one of the fixed narrow waters with its own Close-up (ADR 0005). */
-export type Strait = { id: StraitId; name: string; centre: Utm; extent: UtmBox }
+/**
+ * A Strait: one of the fixed narrow waters with its own Close-up (ADR 0005). `closeUpDistance` is
+ * how far, in metres, the Close-up camera stands from the centre: wide Straits need a wider shot to
+ * show both shores.
+ */
+export type Strait = {
+  id: StraitId
+  name: string
+  centre: Utm
+  extent: UtmBox
+  closeUpDistance: number
+}
 
 /** Half the side of a Close-up's square extent, in metres. */
 const CLOSE_UP_HALF_SIDE = 10_000
 
-function strait(id: StraitId, name: string, centre: Utm): Strait {
+function strait(id: StraitId, name: string, centre: Utm, closeUpDistance: number): Strait {
   return {
     id,
     name,
     centre,
+    closeUpDistance,
     extent: {
       minX: centre.x - CLOSE_UP_HALF_SIDE,
       minY: centre.y - CLOSE_UP_HALF_SIDE,
@@ -136,13 +147,14 @@ function strait(id: StraitId, name: string, centre: Utm): Strait {
 
 /**
  * The Strait registry, the one place each Strait is defined. Centres are the prototype's close-up
- * centres (home-repo PR 5) in metres; adding a Strait is one entry plus a re-bake.
+ * centres (home-repo PR 5) in metres, and their camera distances are the prototype's close shots.
+ * Adding a Strait is one entry plus a re-bake.
  */
 export const STRAITS: readonly Strait[] = [
-  strait('oresund', 'Øresund', { x: 728_031, y: 6_215_462 }),
-  strait('storebaelt', 'Storebælt', { x: 628_779, y: 6_133_391 }),
-  strait('lillebaelt', 'Lillebælt', { x: 546_746, y: 6_150_682 }),
-  strait('skagen', 'Skagen', { x: 596_471, y: 6_399_804 }),
+  strait('oresund', 'Øresund', { x: 728_031, y: 6_215_462 }, 6_000),
+  strait('storebaelt', 'Storebælt', { x: 628_779, y: 6_133_391 }, 8_000),
+  strait('lillebaelt', 'Lillebælt', { x: 546_746, y: 6_150_682 }, 3_800),
+  strait('skagen', 'Skagen', { x: 596_471, y: 6_399_804 }, 5_500),
 ]
 
 /** The metre box holding a lat/lon box, found by sampling its edges (they curve in UTM). */
