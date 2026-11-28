@@ -34,8 +34,9 @@ const SEA_CENTRE = seaLevelPoint(centre.x, centre.y).toArray()
 /** The sea reaches far past the Watch Area, so its edge is lost in the fog from any allowed view. */
 const SEA_SIZE: [number, number] = [(maxX - minX) * 20, (maxY - minY) * 20]
 
-/** The Overview's beads fade out over its last 22 km, as in the prototype; a Close-up's don't. */
+/** The Overview's beads fade out over its last 22 km, as in the prototype; a Close-up's over 2 km. */
 const OVERVIEW_EDGE_FADE = 22_000
+const CLOSE_UP_EDGE_FADE = 2_000
 /** Seconds for a Close-up to fade in once the camera has arrived, and out as it leaves. */
 const FADE_IN_SECONDS = 1.2
 const FADE_OUT_SECONDS = 0.5
@@ -143,7 +144,14 @@ function CloseUpPoints({
     crossfade.set(crossfade.value + (shown ? step : -step))
   })
 
-  return <TerrainPoints terrain={terrain} paper={PAPER_SRGB} edgeFade={0} fade={fade.reveal} />
+  return (
+    <TerrainPoints
+      terrain={terrain}
+      paper={PAPER_SRGB}
+      edgeFade={CLOSE_UP_EDGE_FADE}
+      fade={fade.reveal}
+    />
+  )
 }
 
 /**

@@ -18,7 +18,8 @@ import type { IUniform, PerspectiveCamera } from 'three'
  *
  * A Close-up fades in bead by bead: `uReveal` is the share of its beads drawn, picked by a hash of
  * each bead's position, while the Overview's beads inside the Close-up's box (`uHide`) give way by
- * the same share (`uHideAmount`), as the prototype hid them under its patches.
+ * the same share (`uHideAmount`), as the prototype hid them under its patches; the rest shrink
+ * and pale into a faint backdrop.
  */
 const vertexShader = /* glsl */ `
   attribute float shade;
@@ -32,6 +33,7 @@ const vertexShader = /* glsl */ `
   varying float vShade;
   varying float vDist;
   varying float vEdge;
+  varying float vBackdrop;
 
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 
@@ -57,8 +59,12 @@ const vertexShader = /* glsl */ `
     vDist = -mv.z;
     vShade = shade;
     vEdge = edge;
-    float size = 0.8 + 0.3 * hash(position.xz * 0.001);
-    gl_PointSize = clamp(size * uSize * uScale / -mv.z, 1.0, 48.0);
+    // As a Close-up fades in, the Overview's beads outside it shrink and pale into a faint
+    // backdrop, so its coarse beads never loom around the Close-up's fine ones.
+    vBackdrop = 0.7 * uHideAmount;
+    float shrink = mix(1.0, 0.25, uHideAmount);
+    float size = (0.8 + 0.3 * hash(position.xz * 0.001)) * shrink;
+    gl_PointSize = clamp(size * uSize * uScale / -mv.z, 1.0, 48.0 * shrink);
     gl_Position = projectionMatrix * mv;
   }
 `
@@ -70,6 +76,7 @@ const fragmentShader = /* glsl */ `
   varying float vShade;
   varying float vDist;
   varying float vEdge;
+  varying float vBackdrop;
 
   void main() {
     vec2 p = gl_PointCoord * 2.0 - 1.0;
@@ -81,7 +88,8 @@ const fragmentShader = /* glsl */ `
     float spec = pow(max(dot(n, normalize(vec3(-0.3, 0.45, 0.85))), 0.0), 18.0) * 0.35;
     vec3 c = vec3(vShade, vShade, vShade * 1.01) * light + spec;
     c *= mix(0.78, 1.0, smoothstep(1.0, 0.55, r2));
-    gl_FragColor = vec4(mix(c, uPaper, max(smoothstep(fogNear, fogFar, vDist), 1.0 - vEdge)), 1.0);
+    float pale = max(max(smoothstep(fogNear, fogFar, vDist), 1.0 - vEdge), vBackdrop);
+    gl_FragColor = vec4(mix(c, uPaper, pale), 1.0);
   }
 `
 
