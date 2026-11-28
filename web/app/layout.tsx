@@ -13,9 +13,9 @@ export const viewport: Viewport = { width: 'device-width', initialScale: 1, view
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    // Always Perron's light theme: the scene is drawn on light paper whatever the OS theme, so
-    // dark-theme text would vanish against it.
-    <html lang="en" data-theme="light">
+    // Always Perron's dark theme, whatever the OS theme: the panels sit over a dark map. On <html>,
+    // so Perron's popups and sheets, which render at the end of <body>, take it too.
+    <html lang="en" data-theme="dark">
       <body>
         <Providers>{children}</Providers>
       </body>
