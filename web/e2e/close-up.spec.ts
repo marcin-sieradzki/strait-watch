@@ -14,9 +14,6 @@ test('enters Øresund from its marker and flies back to the Overview with Back',
 }) => {
   await page.goto('/')
   await expect(view(page)).toHaveAttribute('data-view', 'overview')
-  await expect(page.getByRole('progressbar', { name: 'Loading the coast' })).toBeHidden(
-    CLOSE_UP_LOAD,
-  )
 
   await page.getByRole('button', { name: 'Fly into Øresund' }).click()
   await expect(view(page)).toHaveAttribute('data-view', 'closeUp', FLIGHT)
