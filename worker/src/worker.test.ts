@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { BatchEvent, HealthReport, SnapshotEvent, Vessel } from '@strait-watch/ais'
 import { captureSource } from './capture.ts'
+import type { LogEntry } from './log.ts'
 import { createWorker, type Worker } from './worker.ts'
 import { manualClock } from './testing/manual-clock.ts'
 import { openStream, type SseFrame } from './testing/sse-client.ts'
@@ -19,19 +20,23 @@ afterEach(async () => {
 async function startWorker({
   speed = 1,
   maxClients,
-}: { speed?: number; maxClients?: number } = {}) {
+  capture = HANDFUL,
+}: { speed?: number; maxClients?: number; capture?: string } = {}) {
   const clock = manualClock(START)
+  const logs: LogEntry[] = []
+  const log = (entry: LogEntry) => logs.push(entry)
   const worker = createWorker({
-    source: captureSource(HANDFUL, { speed, clock }),
+    source: captureSource(capture, { speed, clock, log }),
     clock,
     maxClients,
+    log,
   })
   running = worker
   await new Promise<void>((resolve) => worker.server.listen(0, '127.0.0.1', resolve))
   const { port } = worker.server.address() as AddressInfo
   worker.start()
   const base = `http://127.0.0.1:${port}`
-  return { clock, url: `${base}/events`, healthUrl: `${base}/health` }
+  return { clock, logs, url: `${base}/events`, healthUrl: `${base}/health` }
 }
 
 function eventOf<T>(frame: SseFrame, name: string): T {
@@ -306,6 +311,54 @@ describe('the connection cap', () => {
     expect(third.status).toBe(200)
     second.close()
     third.close()
+  })
+})
+
+describe('logs', () => {
+  const origin = 'http://localhost:3000'
+
+  it('record each browser that connects and disconnects', async () => {
+    const { logs, url } = await startWorker()
+    const stream = await openStream(url, { Origin: origin })
+    await stream.next()
+    expect(logs).toContainEqual({ event: 'client-connected', origin, clients: 1 })
+
+    stream.close()
+    await waitFor(async () => logs.some((l) => l.event === 'client-disconnected'))
+    expect(logs).toContainEqual({ event: 'client-disconnected', origin, clients: 0 })
+  })
+
+  it('record browsers refused for their origin or for the connection cap', async () => {
+    const { logs, url } = await startWorker({ maxClients: 1 })
+    await fetch(url, { headers: { Origin: 'https://evil.example.com' } })
+    expect(logs).toContainEqual({
+      event: 'client-refused',
+      reason: 'origin',
+      origin: 'https://evil.example.com',
+    })
+
+    const stream = await openStream(url, { Origin: origin })
+    await stream.next()
+    await fetch(url, { headers: { Origin: origin } })
+    expect(logs).toContainEqual({ event: 'client-refused', reason: 'busy', origin, clients: 1 })
+    stream.close()
+  })
+
+  it('record each feed message that is dropped as invalid', async () => {
+    const outside = {
+      MessageType: 'PositionReport',
+      MetaData: { MMSI: 219000009 },
+      Message: {
+        PositionReport: { UserID: 219000009, Valid: true, Latitude: 40, Longitude: 2, Sog: 5 },
+      },
+    }
+    const line = JSON.stringify({ receivedAt: '2026-11-28T12:00:00.000Z', message: outside })
+    const { logs } = await startWorker({ capture: line })
+    expect(logs).toContainEqual({
+      event: 'message-dropped',
+      messageType: 'PositionReport',
+      mmsi: 219000009,
+    })
   })
 })
 

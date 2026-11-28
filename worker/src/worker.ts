@@ -3,6 +3,7 @@ import type { HealthReport } from '@strait-watch/ais'
 import { createBroadcaster } from './broadcaster.ts'
 import { systemClock, type Clock } from './clock.ts'
 import type { FeedSource } from './feed-source.ts'
+import { jsonLog, type Log } from './log.ts'
 import { originPolicyFromEnv, type OriginPolicy } from './origins.ts'
 import { createVesselRegistry } from './vessel-registry.ts'
 
@@ -25,6 +26,7 @@ export function createWorker({
   clock = systemClock,
   allowOrigin = originPolicyFromEnv({}),
   maxClients = DEFAULT_MAX_CLIENTS,
+  log = jsonLog,
 }: {
   source: FeedSource
   clock?: Clock
@@ -32,21 +34,30 @@ export function createWorker({
   allowOrigin?: OriginPolicy
   /** The connection cap: past this many browsers, `/events` answers 503 (busy). */
   maxClients?: number
+  /** Where connects, disconnects and refusals are logged; JSON lines on stdout by default. */
+  log?: Log
 }): Worker {
   const registry = createVesselRegistry({ clock })
-  const broadcaster = createBroadcaster({ registry, clock })
+  const broadcaster = createBroadcaster({ registry, clock, log })
   let lastMessageAt: number | null = null
 
   const routes: Record<
     string,
-    (req: IncomingMessage, res: ServerResponse, cors: Record<string, string>) => void
+    (
+      req: IncomingMessage,
+      res: ServerResponse,
+      cors: Record<string, string>,
+      origin: string | null,
+    ) => void
   > = {
-    '/events': (_req, res, cors) => {
-      if (broadcaster.clientCount() >= maxClients) {
+    '/events': (_req, res, cors, origin) => {
+      const clients = broadcaster.clientCount()
+      if (clients >= maxClients) {
+        log({ event: 'client-refused', reason: 'busy', origin, clients })
         res.writeHead(503, { 'Retry-After': '30', ...cors }).end()
         return
       }
-      broadcaster.connect(res, cors)
+      broadcaster.connect(res, cors, origin)
     },
     '/health': (_req, res, cors) => {
       const health: HealthReport = {
@@ -74,10 +85,14 @@ export function createWorker({
     // Browsers send Origin; curl and health checks don't, and are served without CORS headers.
     const origin = req.headers.origin
     if (origin !== undefined && !allowOrigin(origin)) {
+      log({ event: 'client-refused', reason: 'origin', origin })
       res.writeHead(403, { Vary: 'Origin' }).end()
       return
     }
-    route(req, res, origin ? { 'Access-Control-Allow-Origin': origin, Vary: 'Origin' } : {})
+    const cors: Record<string, string> = origin
+      ? { 'Access-Control-Allow-Origin': origin, Vary: 'Origin' }
+      : {}
+    route(req, res, cors, origin ?? null)
   })
 
   return {

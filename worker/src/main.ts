@@ -8,6 +8,7 @@
  */
 import { readFileSync } from 'node:fs'
 import { captureSource } from './capture.ts'
+import { jsonLog } from './log.ts'
 import { originPolicyFromEnv } from './origins.ts'
 import { createWorker, DEFAULT_MAX_CLIENTS } from './worker.ts'
 
@@ -20,22 +21,14 @@ if (!(maxClients > 0))
 if (!(speed > 0)) throw new Error(`SPEED must be a positive number, got ${process.env.SPEED}`)
 
 const worker = createWorker({
-  source: captureSource(readFileSync(capturePath, 'utf8'), { speed }),
+  source: captureSource(readFileSync(capturePath, 'utf8'), { speed, log: jsonLog }),
   allowOrigin: originPolicyFromEnv(process.env),
   maxClients,
 })
 
 worker.server.listen(port, () => {
   worker.start()
-  console.log(
-    JSON.stringify({
-      event: 'listening',
-      port,
-      capture: String(capturePath),
-      speed,
-      stream: '/events',
-    }),
-  )
+  jsonLog({ event: 'listening', port, capture: String(capturePath), speed, maxClients })
 })
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
