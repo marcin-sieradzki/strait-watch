@@ -1,21 +1,30 @@
-import { closeUpFileName, type StraitId, type TerrainHeader } from '@strait-watch/ais'
+import {
+  CLOSE_UP_EXAGGERATION,
+  OVERVIEW_EXAGGERATION,
+  closeUpFileName,
+  type StraitId,
+  type TerrainHeader,
+} from '@strait-watch/ais'
 
 /** How a terrain file is drawn: its heights ×`exaggeration`, lit as if ×`lightExaggeration`. */
 export type TerrainLook = { exaggeration: number; lightExaggeration: number }
 
-/**
- * The prototype's Overview, either file (overview-file.ts): drawn ×12, lit ×60. The bake's spec for the file
- * (`bake/src/terrain-files.ts`) uses the same ×12 to decide where faces are steep.
- */
-export const OVERVIEW_LOOK: TerrainLook = { exaggeration: 12, lightExaggeration: 60 }
+/** The prototype's Overview, either file (overview-file.ts): drawn ×12, lit ×60. */
+export const OVERVIEW_LOOK: TerrainLook = {
+  exaggeration: OVERVIEW_EXAGGERATION,
+  lightExaggeration: 60,
+}
 
 /** A Strait's Close-up file, as the bake names it. */
 export function closeUpUrl(strait: StraitId): string {
   return `/terrain/${closeUpFileName(strait)}.bin`
 }
 
-/** The prototype's Close-ups: drawn ×8 (as the bake's spec says), lit ×22. */
-export const CLOSE_UP_LOOK: TerrainLook = { exaggeration: 8, lightExaggeration: 22 }
+/** The prototype's Close-ups: drawn ×8, lit ×22. */
+export const CLOSE_UP_LOOK: TerrainLook = {
+  exaggeration: CLOSE_UP_EXAGGERATION,
+  lightExaggeration: 22,
+}
 
 /** A terrain file made ready to draw, off the main thread. */
 export type Terrain = {

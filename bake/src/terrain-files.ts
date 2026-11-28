@@ -1,4 +1,11 @@
-import { STRAITS, WATCH_AREA, closeUpFileName, type Strait } from '@strait-watch/ais'
+import {
+  CLOSE_UP_EXAGGERATION,
+  OVERVIEW_EXAGGERATION,
+  STRAITS,
+  WATCH_AREA,
+  closeUpFileName,
+  type Strait,
+} from '@strait-watch/ais'
 import type { TerrainFileSpec } from './bake.ts'
 
 /**
@@ -11,7 +18,7 @@ export function closeUpFile(strait: Strait): TerrainFileSpec {
     extent: strait.extent,
     spacing: 21,
     demZoom: 13,
-    exaggeration: 8,
+    exaggeration: CLOSE_UP_EXAGGERATION,
     maxExtra: 4,
   }
 }
@@ -21,7 +28,7 @@ const OVERVIEW: TerrainFileSpec = {
   extent: WATCH_AREA.utm,
   spacing: 690,
   demZoom: 9,
-  exaggeration: 12,
+  exaggeration: OVERVIEW_EXAGGERATION,
   maxExtra: 1,
 }
 

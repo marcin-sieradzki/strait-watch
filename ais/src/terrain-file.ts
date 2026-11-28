@@ -28,6 +28,13 @@ export function closeUpFileName(strait: StraitId): string {
   return `closeup-${strait}`
 }
 
+/**
+ * How many times taller than life the web app draws each kind of terrain file. The bake uses the
+ * same figure to decide which faces are steep enough for extra beads, so both read it from here.
+ */
+export const OVERVIEW_EXAGGERATION = 12
+export const CLOSE_UP_EXAGGERATION = 8
+
 const MAGIC = [0x53, 0x57, 0x54, 0x46] // "SWTF"
 const HEADER_BYTES = 96
 const STEPS = 65_535
