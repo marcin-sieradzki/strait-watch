@@ -1,0 +1,12 @@
+.screen {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding-inline: var(--perron-space-200);
+}
+
+.panel {
+  inline-size: min(24rem, 100%);
+  padding: var(--perron-space-300);
+}
