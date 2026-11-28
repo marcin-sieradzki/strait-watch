@@ -16,6 +16,7 @@ import type { InstancedMesh, PerspectiveCamera } from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import type { VesselStore } from '../feed/vessel-store.ts'
 import { LandLayer, SEA_ORDER } from '../land/LandLayer.tsx'
+import { PlaceLabelPlacer } from '../places/PlaceLabelPlacer.tsx'
 import type { Terrain } from '../terrain/terrain.ts'
 import { drawnAt } from '../picking/vessel-at.ts'
 import { VesselPicking, type VesselHover } from '../picking/VesselPicking.tsx'
@@ -82,6 +83,8 @@ export type SceneProps = {
   veilRef: RefObject<HTMLElement | null>
   /** The Overview's Strait markers, which the scene keeps over their Straits. */
   markersRef: RefObject<Map<StraitId, HTMLElement>>
+  /** The place labels the view shows, by name, which the scene keeps over their towns. */
+  placesRef: RefObject<Map<string, HTMLElement>>
   /** The Vessels to draw, read each frame. */
   vessels: VesselStore
   /** A click or tap on a Vessel, by MMSI: the stage's `pickVessel`. */
@@ -106,6 +109,7 @@ export function Scene({
   reducedMotion,
   veilRef,
   markersRef,
+  placesRef,
   vessels,
   onPickVessel,
   onHoverVessel,
@@ -131,6 +135,7 @@ export function Scene({
         coverRef={coverRef}
       />
       <StraitMarkers markersRef={markersRef} />
+      <PlaceLabelPlacer labelsRef={placesRef} />
       <mesh position={SEA_CENTRE} rotation-x={-Math.PI / 2} renderOrder={SEA_ORDER}>
         <planeGeometry args={SEA_SIZE} />
         <meshBasicMaterial color={SEA} depthTest={false} depthWrite={false} />
