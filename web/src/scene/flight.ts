@@ -4,7 +4,7 @@
  * in log space through a peak, so long hops rise and land. With reduced motion a flight is a short
  * fade instead: a veil covers the screen, the camera cuts, the veil lifts.
  */
-import { toScene, type Strait } from '@strait-watch/ais'
+import { toScene, type Strait, type UtmBox } from '@strait-watch/ais'
 import { MathUtils, Vector3 } from 'three'
 import { framingDistance } from './frame.ts'
 import { overviewCamera } from './overview-camera.ts'
@@ -30,8 +30,11 @@ export type Flight = {
 
 /** The prototype's close shot: low over the water, looking across. */
 const CLOSE_UP_POLAR = 1.12
-/** How much of the screen a Close-up's extent may fill on its tighter axis. */
-const CLOSE_UP_FILL = 0.98
+/**
+ * The share of a Close-up's extent, around its centre, that its framing fits on screen: the strait
+ * and both shores, with the extent's own edges off to the sides.
+ */
+const CLOSE_UP_FRAMED_SHARE = 0.6
 /** The prototype's flight: 2.6 s, plus a second for every 200 km travelled, up to 1.4 s more. */
 const BASE_SECONDS = 2.6
 const EXTRA_SECONDS = 1.4
@@ -69,17 +72,27 @@ export function overviewPose(aspect: number): CameraPose {
 
 /**
  * A Strait's Close-up pose for a viewport of this aspect: low over its centre on the sea, looking
- * north, from the closest spot that has its whole extent on screen, so the strait and both its
- * shores fill the view.
+ * north, from the closest spot that has the middle of its extent on screen
+ * (`CLOSE_UP_FRAMED_SHARE`), so the strait and both its shores fill the view while the extent's
+ * edges stay off to the sides.
  */
 export function closeUpPose(strait: Strait, aspect: number): CameraPose {
   const centre = toScene(strait.centre.x, strait.centre.y)
   return {
     target: seaLevelPoint(centre.x, centre.y),
-    distance: framingDistance(strait.extent, aspect, CLOSE_UP_POLAR, CLOSE_UP_FILL),
+    distance: framingDistance(middleOf(strait.extent), aspect, CLOSE_UP_POLAR, 1),
     polar: CLOSE_UP_POLAR,
     azimuth: 0,
   }
+}
+
+/** The middle `CLOSE_UP_FRAMED_SHARE` of a box, about its centre. */
+function middleOf(box: UtmBox): UtmBox {
+  const halfWidth = ((box.maxX - box.minX) * CLOSE_UP_FRAMED_SHARE) / 2
+  const halfHeight = ((box.maxY - box.minY) * CLOSE_UP_FRAMED_SHARE) / 2
+  const x = (box.minX + box.maxX) / 2
+  const y = (box.minY + box.maxY) / 2
+  return { minX: x - halfWidth, minY: y - halfHeight, maxX: x + halfWidth, maxY: y + halfHeight }
 }
 
 export function planFlight(from: CameraPose, to: CameraPose, reducedMotion: boolean): Flight {

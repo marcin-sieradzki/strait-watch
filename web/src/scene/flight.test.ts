@@ -57,29 +57,39 @@ describe('the Close-up camera', () => {
       ['a laptop', 16 / 9],
       ['a phone held upright', 9 / 19.5],
     ] as const) {
-      it(`frames all of ${strait.name}’s Close-up, both shores, on ${label}`, () => {
+      it(`frames the middle of ${strait.name}’s Close-up, its edges off screen, on ${label}`, () => {
         const camera = cameraAt(closeUpPose(strait, aspect), aspect)
         const { minX, minY, maxX, maxY } = strait.extent
-        const ndc = [
-          [minX, minY],
-          [maxX, minY],
-          [minX, maxY],
-          [maxX, maxY],
-        ].map(([x, y]) => {
-          const at = toScene(x!, y!)
+        const onScreen = (x: number, y: number) => {
+          const at = toScene(x, y)
           return seaLevelPoint(at.x, at.y).project(camera)
-        })
+        }
+        // The middle 60%, the strait and both its shores, is all on screen, filling one axis.
+        const [x0, x1] = [minX + 0.2 * (maxX - minX), maxX - 0.2 * (maxX - minX)]
+        const [y0, y1] = [minY + 0.2 * (maxY - minY), maxY - 0.2 * (maxY - minY)]
+        const ndc = [onScreen(x0, y0), onScreen(x1, y0), onScreen(x0, y1), onScreen(x1, y1)]
         for (const point of ndc) {
-          expect(Math.abs(point.x)).toBeLessThanOrEqual(1)
-          expect(Math.abs(point.y)).toBeLessThanOrEqual(1)
+          expect(Math.abs(point.x)).toBeLessThanOrEqual(1.001)
+          expect(Math.abs(point.y)).toBeLessThanOrEqual(1.001)
           expect(point.z).toBeLessThan(1)
         }
-        // Filling the view, not a speck in it: the Close-up spans most of one screen axis.
         const spanX = Math.max(...ndc.map((p) => p.x)) - Math.min(...ndc.map((p) => p.x))
         const spanY = Math.max(...ndc.map((p) => p.y)) - Math.min(...ndc.map((p) => p.y))
-        expect(Math.max(spanX, spanY)).toBeGreaterThan(1.8)
+        expect(Math.max(spanX, spanY)).toBeGreaterThan(1.9)
+        // The extent's west and east edges, level with its centre, are off screen.
+        const midY = (minY + maxY) / 2
+        expect(onScreen(minX, midY).x).toBeLessThan(-1)
+        expect(onScreen(maxX, midY).x).toBeGreaterThan(1)
       })
     }
+
+    // Upright, the width sets the distance and the near edge shows; the Close-up's edge fade
+    // dissolves it there.
+    it(`keeps ${strait.name}’s near (south) edge off a wide screen`, () => {
+      const camera = cameraAt(closeUpPose(strait, 16 / 9), 16 / 9)
+      const at = toScene((strait.extent.minX + strait.extent.maxX) / 2, strait.extent.minY)
+      expect(seaLevelPoint(at.x, at.y).project(camera).y).toBeLessThan(-1)
+    })
   }
 })
 
