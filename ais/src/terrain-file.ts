@@ -127,6 +127,8 @@ export async function decodeTerrain(file: Uint8Array | ArrayBuffer): Promise<Ter
     )
   }
   const headerBytes = view.getUint16(6, true)
+  if (headerBytes < HEADER_BYTES) throw new Error('Not a Strait Watch terrain file')
+  if (bytes.byteLength < headerBytes) throw new Error('Terrain file is truncated')
   const header: TerrainHeader = {
     version,
     count: view.getUint32(8, true),
