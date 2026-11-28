@@ -3,11 +3,8 @@ import { closeUpFileName, type StraitId, type TerrainHeader } from '@strait-watc
 /** How a terrain file is drawn: its heights ×`exaggeration`, lit as if ×`lightExaggeration`. */
 export type TerrainLook = { exaggeration: number; lightExaggeration: number }
 
-/** The Overview file the bake writes into `web/public/terrain`. */
-export const OVERVIEW_URL = '/terrain/overview.bin'
-
 /**
- * The prototype's Overview: drawn ×12, lit ×60. The bake's spec for the file
+ * The prototype's Overview, either file (overview-file.ts): drawn ×12, lit ×60. The bake's spec for the file
  * (`bake/src/terrain-files.ts`) uses the same ×12 to decide where faces are steep.
  */
 export const OVERVIEW_LOOK: TerrainLook = { exaggeration: 12, lightExaggeration: 60 }

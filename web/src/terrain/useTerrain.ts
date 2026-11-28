@@ -1,7 +1,6 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { preload } from 'react-dom'
 import { loadTerrain, type Terrain, type TerrainLook } from './terrain.ts'
 
 export type TerrainState =
@@ -9,13 +8,15 @@ export type TerrainState =
   | { status: 'ready'; terrain: Terrain }
   | { status: 'failed' }
 
-/** Loads a terrain file once, reporting progress in whole percent so React redraws rarely. */
-export function useTerrain(url: string, look: TerrainLook): TerrainState {
-  // Start the download with the page, before the scene's code arrives.
-  preload(url, { as: 'fetch', crossOrigin: 'anonymous' })
+/**
+ * Loads a terrain file once, reporting progress in whole percent so React redraws rarely. While
+ * `url` is null (not yet chosen) it stays loading.
+ */
+export function useTerrain(url: string | null, look: TerrainLook): TerrainState {
   const [state, setState] = useState<TerrainState>({ status: 'loading', progress: null })
 
   useEffect(() => {
+    if (url === null) return
     const abort = new AbortController()
     const onProgress = (done: number | null) => {
       const progress = done === null ? null : Math.floor(done * 100)

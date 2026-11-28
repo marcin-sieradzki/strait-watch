@@ -3,8 +3,9 @@
 import type { StraitId } from '@strait-watch/ais'
 import dynamic from 'next/dynamic'
 import { useCallback, useRef } from 'react'
-import { OVERVIEW_LOOK, OVERVIEW_URL } from '../terrain/terrain.ts'
+import { OVERVIEW_LOOK } from '../terrain/terrain.ts'
 import { useCloseUp } from '../terrain/useCloseUp.ts'
+import { useOverviewFile } from '../terrain/useOverviewFile.ts'
 import { useTerrain } from '../terrain/useTerrain.ts'
 import { useReducedMotion } from '../view/useReducedMotion.ts'
 import { useView } from '../view/useView.ts'
@@ -20,12 +21,12 @@ import { TerrainLoading } from './TerrainLoading.tsx'
 const Scene = dynamic(() => import('../scene/Scene.tsx').then((m) => m.Scene), { ssr: false })
 
 /**
- * The scene with the Overview's terrain and the loading state while it downloads, the Strait
+ * The scene with the Overview's terrain (the phone file on a phone) and the loading state while it downloads, the Strait
  * markers and picker, and the Close-up panel with its Back button. `data-view` names the view
  * state, for the journeys in `e2e/`.
  */
 export function OverviewStage() {
-  const terrain = useTerrain(OVERVIEW_URL, OVERVIEW_LOOK)
+  const terrain = useTerrain(useOverviewFile(), OVERVIEW_LOOK)
   const [view, dispatch] = useView()
   const strait = viewedStrait(view)
   const closeUp = useCloseUp(strait)
