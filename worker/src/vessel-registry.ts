@@ -2,19 +2,30 @@ import { toUtm, type Mmsi, type Vessel, type VesselClass } from '@strait-watch/a
 import type { Clock } from './clock.ts'
 import type { AisMessage, TransponderFacts } from './feed-source.ts'
 
+/** A Vessel with no Position Report for this long is Stale. */
+export const STALE_AFTER_MS = 10 * 60_000
+
+/** A Vessel with no Position Report for this long is removed. */
+export const REMOVE_AFTER_MS = 30 * 60_000
+
 /** The changes since the last batch was taken. */
 export type Changes = { changed: Vessel[]; removed: Mmsi[] }
 
 /**
  * Every Vessel's latest state, built from the messages a Feed Source yields. A Vessel is visible
  * only once it has sent a Position Report; Transponder Facts that arrive earlier wait for it.
- * Pure apart from the injected clock, which stamps each Position Report as it lands.
+ * A Vessel goes Stale 10 minutes after its last Position Report and is removed after 30, along
+ * with its Transponder Facts; both show up in the next `takeChanges`.
+ * Pure apart from the injected clock, which stamps each Position Report and ages the Vessels.
  */
 export type VesselRegistry = {
   apply(message: AisMessage): void
   /** Every visible Vessel. */
   snapshot(): Vessel[]
-  /** The Vessels that changed since the last call, or null when nothing did. */
+  /** How many Vessels are visible. */
+  size(): number
+  /** The Vessels that changed (Stale ones included) and the MMSIs removed since the last call,
+   * or null when nothing did. */
   takeChanges(): Changes | null
   /** Puts back Vessels saved earlier (warm start), replacing any with the same MMSI. */
   restore(vessels: Vessel[]): void
@@ -24,6 +35,24 @@ export function createVesselRegistry({ clock }: { clock: Pick<Clock, 'now'> }): 
   const facts = new Map<Mmsi, TransponderFacts>()
   const vessels = new Map<Mmsi, Vessel>()
   const changed = new Set<Mmsi>()
+  const removed = new Set<Mmsi>()
+
+  /** Marks Stale and removes Vessels by the age of their last Position Report. */
+  const age = () => {
+    const now = clock.now()
+    for (const [mmsi, vessel] of vessels) {
+      const silentFor = now - vessel.lastReportAt
+      if (silentFor >= REMOVE_AFTER_MS) {
+        vessels.delete(mmsi)
+        facts.delete(mmsi)
+        changed.delete(mmsi)
+        removed.add(mmsi)
+      } else if (silentFor >= STALE_AFTER_MS && !vessel.stale) {
+        vessels.set(mmsi, { ...vessel, stale: true })
+        changed.add(mmsi)
+      }
+    }
+  }
 
   return {
     apply(message) {
@@ -52,12 +81,25 @@ export function createVesselRegistry({ clock }: { clock: Pick<Clock, 'now'> }): 
         stale: false,
       })
       changed.add(mmsi)
+      removed.delete(mmsi)
     },
-    snapshot: () => [...vessels.values()],
+    snapshot() {
+      age()
+      return [...vessels.values()]
+    },
+    size() {
+      age()
+      return vessels.size
+    },
     takeChanges() {
-      if (changed.size === 0) return null
-      const batch = { changed: [...changed].map((mmsi) => vessels.get(mmsi)!), removed: [] }
+      age()
+      if (changed.size === 0 && removed.size === 0) return null
+      const batch = {
+        changed: [...changed].map((mmsi) => vessels.get(mmsi)!),
+        removed: [...removed],
+      }
       changed.clear()
+      removed.clear()
       return batch
     },
     restore(saved) {

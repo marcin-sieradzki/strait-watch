@@ -2,7 +2,8 @@ import { gunzipSync, gzipSync } from 'node:zlib'
 import type { Vessel } from '@strait-watch/ais'
 import { Redis } from '@upstash/redis'
 import type { Clock } from './clock.ts'
-import type { VesselRegistry } from './vessel-registry.ts'
+import { jsonLog, type Log } from './log.ts'
+import { REMOVE_AFTER_MS, type VesselRegistry } from './vessel-registry.ts'
 
 /** The two Redis calls the warm start needs; `@upstash/redis` fits it, and so does a test fake. */
 export type WarmStartStore = {
@@ -23,13 +24,12 @@ export type WarmStartOptions = {
   store: WarmStartStore
   /** The one key the registry lives under; prefixed, so a shared database stays safe. */
   key?: string
-  log?: (event: Record<string, unknown>) => void
+  /** Where Redis failures are logged; the worker's log by default. */
+  log?: Log
 }
 
 export const DEFAULT_WARM_START_KEY = 'strait-watch:registry'
 export const SAVE_INTERVAL_MS = 30_000
-/** A Vessel silent this long is removed (GLOSSARY: Stale), so a saved one that old is dropped. */
-export const REMOVAL_AFTER_MS = 30 * 60_000
 
 type Saved = { version: 1; vessels: Vessel[] }
 
@@ -42,7 +42,7 @@ export function createWarmStart({
   registry,
   clock,
   key = DEFAULT_WARM_START_KEY,
-  log = logJson,
+  log = jsonLog,
 }: WarmStartOptions & {
   registry: Pick<VesselRegistry, 'snapshot' | 'restore'>
   clock: Pick<Clock, 'now' | 'setInterval'>
@@ -54,7 +54,7 @@ export function createWarmStart({
     const value = gzipSync(JSON.stringify(saved)).toString('base64')
     try {
       // Twice the removal window: anything older would be dropped on load anyway.
-      await store.set(key, value, { ex: (2 * REMOVAL_AFTER_MS) / 1000 })
+      await store.set(key, value, { ex: (2 * REMOVE_AFTER_MS) / 1000 })
     } catch (error) {
       log({ event: 'warm-start-save-failed', error: String(error) })
     }
@@ -73,7 +73,8 @@ export function createWarmStart({
           log({ event: 'warm-start-unreadable', key })
           return
         }
-        const cutoff = clock.now() - REMOVAL_AFTER_MS
+        // A Vessel silent this long is removed (GLOSSARY: Stale), so a saved one that old is dropped.
+        const cutoff = clock.now() - REMOVE_AFTER_MS
         const vessels = saved.vessels.filter((v) => v.lastReportAt > cutoff)
         registry.restore(vessels)
         log({
@@ -93,10 +94,6 @@ export function createWarmStart({
       cancel = undefined
     },
   }
-}
-
-function logJson(event: Record<string, unknown>) {
-  console.log(JSON.stringify(event))
 }
 
 /**

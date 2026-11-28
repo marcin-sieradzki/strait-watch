@@ -7,6 +7,7 @@ import {
   type SnapshotEvent,
 } from '@strait-watch/ais'
 import type { Clock } from './clock.ts'
+import type { Log } from './log.ts'
 import type { VesselRegistry } from './vessel-registry.ts'
 
 /**
@@ -14,8 +15,9 @@ import type { VesselRegistry } from './vessel-registry.ts'
  * of changes every second when there are any, and a heartbeat comment every 15 seconds.
  */
 export type Broadcaster = {
-  /** Turns `res` into an SSE stream and sends it the snapshot. `headers` go on the response. */
-  connect(res: ServerResponse, headers?: Record<string, string>): void
+  /** Turns `res` into an SSE stream and sends it the snapshot. `headers` go on the response;
+   * `origin` (null for non-browsers) goes in the connect and disconnect logs. */
+  connect(res: ServerResponse, headers?: Record<string, string>, origin?: string | null): void
   /** How many browsers are connected. */
   clientCount(): number
   start(): void
@@ -26,9 +28,11 @@ export type Broadcaster = {
 export function createBroadcaster({
   registry,
   clock,
+  log = () => {},
 }: {
   registry: VesselRegistry
   clock: Clock
+  log?: Log
 }): Broadcaster {
   const clients = new Set<ServerResponse>()
   let cancelTimers: (() => void)[] = []
@@ -45,7 +49,7 @@ export function createBroadcaster({
   }
 
   return {
-    connect(res, headers = {}) {
+    connect(res, headers = {}, origin = null) {
       res.writeHead(200, {
         'Content-Type': 'text/event-stream; charset=utf-8',
         'Cache-Control': 'no-cache, no-transform',
@@ -55,7 +59,11 @@ export function createBroadcaster({
       const snapshot: SnapshotEvent = { serverTime: clock.now(), vessels: registry.snapshot() }
       res.write('retry: 3000\n\n' + frame(SSE_EVENT.snapshot, snapshot))
       clients.add(res)
-      res.on('close', () => clients.delete(res))
+      log({ event: 'client-connected', origin, clients: clients.size })
+      res.on('close', () => {
+        if (!clients.delete(res)) return
+        log({ event: 'client-disconnected', origin, clients: clients.size })
+      })
     },
     clientCount: () => clients.size,
     start() {

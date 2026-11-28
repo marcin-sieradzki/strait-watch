@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs'
 import type { AddressInfo } from 'node:net'
 import { afterEach, describe, expect, it } from 'vitest'
-import type { BatchEvent, SnapshotEvent, Vessel } from '@strait-watch/ais'
+import type { BatchEvent, HealthReport, SnapshotEvent, Vessel } from '@strait-watch/ais'
 import { captureSource } from './capture.ts'
+import type { LogEntry } from './log.ts'
 import { createWorker, type Worker } from './worker.ts'
 import { manualClock } from './testing/manual-clock.ts'
 import { openStream, type SseFrame } from './testing/sse-client.ts'
@@ -17,14 +18,26 @@ afterEach(async () => {
   running = undefined
 })
 
-async function startWorker({ speed = 1 } = {}) {
+async function startWorker({
+  speed = 1,
+  maxClients,
+  capture = HANDFUL,
+}: { speed?: number; maxClients?: number; capture?: string } = {}) {
   const clock = manualClock(START)
-  const worker = createWorker({ source: captureSource(HANDFUL, { speed, clock }), clock })
+  const logs: LogEntry[] = []
+  const log = (entry: LogEntry) => logs.push(entry)
+  const worker = createWorker({
+    source: captureSource(capture, { speed, clock, log }),
+    clock,
+    maxClients,
+    log,
+  })
   running = worker
   await new Promise<void>((resolve) => worker.server.listen(0, '127.0.0.1', resolve))
   const { port } = worker.server.address() as AddressInfo
   worker.start()
-  return { clock, url: `http://127.0.0.1:${port}/events` }
+  const base = `http://127.0.0.1:${port}`
+  return { clock, logs, url: `${base}/events`, healthUrl: `${base}/health` }
 }
 
 function eventOf<T>(frame: SseFrame, name: string): T {
@@ -181,6 +194,172 @@ describe('the worker replaying a Capture', () => {
     clock.advance(15_000)
     expect(await stream.next()).toEqual({ kind: 'comment', text: 'ping' })
     stream.close()
+  })
+})
+
+describe('Vessels that fall silent', () => {
+  const MINUTE = 60_000
+
+  /** Reads frames until the next batch, skipping heartbeats. */
+  async function nextBatch(stream: Awaited<ReturnType<typeof openStream>>) {
+    for (;;) {
+      const frame = await stream.next()
+      if (frame.kind === 'event') return eventOf<BatchEvent>(frame, 'batch')
+    }
+  }
+
+  it('go out in a batch as Stale 10 minutes after their last report, and as removed after 30', async () => {
+    const { clock, url } = await startWorker()
+    clock.advance(6_000) // the whole Capture
+    const stream = await openStream(url)
+    await stream.next() // snapshot
+
+    // The tanker last reported at 1 s, the Class B ships at 3 s and 4 s, the Pearl at 5 s.
+    clock.advance(10 * MINUTE - 5_000)
+    let batch = await nextBatch(stream)
+    expect(batch.serverTime).toBe(START + 10 * MINUTE + 1_000)
+    expect(batch.changed).toMatchObject([{ mmsi: 265000002, stale: true }])
+    expect(batch.removed).toEqual([])
+    clock.advance(4_000)
+    const staleLater = [await nextBatch(stream), await nextBatch(stream), await nextBatch(stream)]
+    expect(staleLater.map((b) => [b.serverTime - START - 10 * MINUTE, b.changed])).toMatchObject([
+      [3_000, [{ mmsi: 219000004, stale: true }]],
+      [4_000, [{ mmsi: 244000005, stale: true }]],
+      [5_000, [{ mmsi: 219000001, stale: true }]],
+    ])
+
+    clock.advance(20 * MINUTE - 4_000)
+    batch = await nextBatch(stream)
+    expect(batch).toEqual({
+      serverTime: START + 30 * MINUTE + 1_000,
+      changed: [],
+      removed: [265000002],
+    })
+    stream.close()
+  })
+
+  it('are missing from the snapshot of a browser that connects after removal', async () => {
+    const { clock, url } = await startWorker()
+    clock.advance(31 * MINUTE)
+    const stream = await openStream(url)
+    const snapshot = eventOf<SnapshotEvent>(await stream.next(), 'snapshot')
+    stream.close()
+    expect(snapshot.vessels).toEqual([])
+  })
+})
+
+describe('/health', () => {
+  it('reports the age of the last feed message, the Vessel count and the browser count during a replay', async () => {
+    const { clock, url, healthUrl } = await startWorker()
+    clock.advance(2_500)
+    const first = await openStream(url)
+    const second = await openStream(url)
+    await first.next()
+    await second.next()
+
+    const res = await fetch(healthUrl)
+    expect(res.status).toBe(200)
+    expect(res.headers.get('content-type')).toMatch(/^application\/json/)
+    // The last message, Transponder Facts for 211000003, came at 2 s; two Vessels have reported.
+    expect(await res.json()).toEqual({ lastMessageAgeMs: 500, vessels: 2, clients: 2 })
+
+    second.close()
+    await waitFor(
+      async () => ((await (await fetch(healthUrl)).json()) as HealthReport).clients === 1,
+    )
+    first.close()
+  })
+
+  it('still answers 200 when the feed has gone quiet, with the age in the body', async () => {
+    const { clock, healthUrl } = await startWorker()
+    clock.advance(6_000 + 10 * 60_000)
+    const res = await fetch(healthUrl)
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({ lastMessageAgeMs: 10 * 60_000 + 1_000, vessels: 4 })
+  })
+})
+
+async function waitFor(check: () => Promise<boolean>) {
+  for (let i = 0; i < 100; i++) {
+    if (await check()) return
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  }
+  throw new Error('condition never held')
+}
+
+describe('the connection cap', () => {
+  it('answers 503 to a browser over the cap, and lets one in again once another leaves', async () => {
+    const { url, healthUrl } = await startWorker({ maxClients: 2 })
+    const origin = 'http://localhost:3000'
+    const first = await openStream(url, { Origin: origin })
+    const second = await openStream(url, { Origin: origin })
+    await first.next()
+    await second.next()
+
+    const busy = await fetch(url, { headers: { Origin: origin } })
+    expect(busy.status).toBe(503)
+    // CORS headers, so the web app can read the answer and show "busy".
+    expect(busy.headers.get('access-control-allow-origin')).toBe(origin)
+    expect(busy.headers.get('content-type') ?? '').not.toMatch(/event-stream/)
+    // /health is not capped.
+    expect((await fetch(healthUrl)).status).toBe(200)
+
+    first.close()
+    await waitFor(
+      async () => ((await (await fetch(healthUrl)).json()) as HealthReport).clients === 1,
+    )
+    const third = await openStream(url, { Origin: origin })
+    expect(third.status).toBe(200)
+    second.close()
+    third.close()
+  })
+})
+
+describe('logs', () => {
+  const origin = 'http://localhost:3000'
+
+  it('record each browser that connects and disconnects', async () => {
+    const { logs, url } = await startWorker()
+    const stream = await openStream(url, { Origin: origin })
+    await stream.next()
+    expect(logs).toContainEqual({ event: 'client-connected', origin, clients: 1 })
+
+    stream.close()
+    await waitFor(async () => logs.some((l) => l.event === 'client-disconnected'))
+    expect(logs).toContainEqual({ event: 'client-disconnected', origin, clients: 0 })
+  })
+
+  it('record browsers refused for their origin or for the connection cap', async () => {
+    const { logs, url } = await startWorker({ maxClients: 1 })
+    await fetch(url, { headers: { Origin: 'https://evil.example.com' } })
+    expect(logs).toContainEqual({
+      event: 'client-refused',
+      reason: 'origin',
+      origin: 'https://evil.example.com',
+    })
+
+    const stream = await openStream(url, { Origin: origin })
+    await stream.next()
+    await fetch(url, { headers: { Origin: origin } })
+    expect(logs).toContainEqual({ event: 'client-refused', reason: 'busy', origin, clients: 1 })
+    stream.close()
+  })
+
+  it('record each feed message that is dropped as invalid', async () => {
+    const outside = {
+      MessageType: 'PositionReport',
+      MetaData: { MMSI: 219000009 },
+      Message: {
+        PositionReport: { UserID: 219000009, Valid: true, Latitude: 40, Longitude: 2, Sog: 5 },
+      },
+    }
+    const line = JSON.stringify({ receivedAt: '2026-11-28T12:00:00.000Z', message: outside })
+    const { logs } = await startWorker({ capture: line })
+    expect(logs).toContainEqual({
+      event: 'message-dropped',
+      messageType: 'PositionReport',
+      mmsi: 219000009,
+    })
   })
 })
 

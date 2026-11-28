@@ -1,6 +1,7 @@
 import { systemClock, type Clock } from './clock.ts'
 import type { FeedSource } from './feed-source.ts'
 import { parseAisstreamMessage } from './aisstream.ts'
+import type { Log } from './log.ts'
 
 /**
  * One line of a Capture: a raw aisstream message and when it was received (ISO 8601). A Capture is
@@ -13,8 +14,9 @@ export const LOOP_GAP_MS = 1_000
 
 /**
  * A Feed Source that replays a Capture on its original time gaps, divided by `speed` (2 plays
- * twice as fast). The first message goes out on `start`. With `loop` it starts over LOOP_GAP_MS
- * after the last message, for local development that shouldn't go quiet after one pass.
+ * twice as fast). The first message goes out on `start`. Each raw message that yields nothing is
+ * logged as `message-dropped`. With `loop` it starts over LOOP_GAP_MS after the last message, for
+ * local development that shouldn't go quiet after one pass.
  */
 export function captureSource(
   capture: string,
@@ -22,7 +24,8 @@ export function captureSource(
     speed = 1,
     loop = false,
     clock = systemClock,
-  }: { speed?: number; loop?: boolean; clock?: Clock } = {},
+    log = () => {},
+  }: { speed?: number; loop?: boolean; clock?: Clock; log?: Log } = {},
 ): FeedSource {
   const lines = capture
     .split('\n')
@@ -41,7 +44,10 @@ export function captureSource(
         cancel = null
         const elapsed = (clock.now() - startedAt) * speed
         while (next < lines.length && lines[next].at - first <= elapsed) {
-          for (const message of parseAisstreamMessage(lines[next].message)) onMessage(message)
+          const raw = lines[next].message
+          const messages = parseAisstreamMessage(raw)
+          if (messages.length === 0) log(droppedEntry(raw))
+          for (const message of messages) onMessage(message)
           next++
         }
         if (next < lines.length) {
@@ -61,5 +67,19 @@ export function captureSource(
       cancel?.()
       cancel = null
     },
+  }
+}
+
+/** The log entry for a raw aisstream message that yielded nothing: its type and MMSI, if any. */
+export function droppedEntry(raw: unknown) {
+  const r = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
+  const meta = (typeof r.MetaData === 'object' && r.MetaData !== null ? r.MetaData : {}) as Record<
+    string,
+    unknown
+  >
+  return {
+    event: 'message-dropped',
+    messageType: typeof r.MessageType === 'string' ? r.MessageType : null,
+    mmsi: typeof meta.MMSI === 'number' ? meta.MMSI : null,
   }
 }
