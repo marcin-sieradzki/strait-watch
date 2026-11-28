@@ -16,6 +16,8 @@ export type VesselRegistry = {
   snapshot(): Vessel[]
   /** The Vessels that changed since the last call, or null when nothing did. */
   takeChanges(): Changes | null
+  /** Puts back Vessels saved earlier (warm start), replacing any with the same MMSI. */
+  restore(vessels: Vessel[]): void
 }
 
 export function createVesselRegistry({ clock }: { clock: Pick<Clock, 'now'> }): VesselRegistry {
@@ -57,6 +59,10 @@ export function createVesselRegistry({ clock }: { clock: Pick<Clock, 'now'> }): 
       const batch = { changed: [...changed].map((mmsi) => vessels.get(mmsi)!), removed: [] }
       changed.clear()
       return batch
+    },
+    restore(saved) {
+      // A restored Vessel already carries its Transponder Facts; later ones merge over it.
+      for (const vessel of saved) vessels.set(vessel.mmsi, vessel)
     },
   }
 }
