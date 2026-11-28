@@ -23,7 +23,9 @@ describe('feedFromEnv', () => {
 
   it('refuses to replay a Capture in production, so fake Vessels never reach the public', () => {
     expect(() => feedFromEnv({ NODE_ENV: 'production' })).toThrow(/AISSTREAM_API_KEY/)
-    expect(() => feedFromEnv({ NODE_ENV: 'production', CAPTURE: 'x.ndjson' })).toThrow()
+    expect(() => feedFromEnv({ NODE_ENV: 'production', CAPTURE: 'x.ndjson' })).toThrow(
+      /AISSTREAM_API_KEY/,
+    )
   })
 
   it('refuses a SPEED that is not a positive number', () => {
