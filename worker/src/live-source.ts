@@ -1,8 +1,10 @@
 import WebSocket from 'ws'
 import { WATCH_AREA } from '@strait-watch/ais'
 import { AIS_MESSAGE_TYPES, parseAisstreamMessage, type DropReason } from './aisstream.ts'
+import { droppedEntry } from './capture.ts'
 import { systemClock, type Clock } from './clock.ts'
 import type { FeedSource } from './feed-source.ts'
+import { jsonLog, type Log } from './log.ts'
 
 export const AISSTREAM_URL = 'wss://stream.aisstream.io/v0/stream'
 
@@ -12,16 +14,12 @@ export type AisSocket = { send(text: string): void; close(): void }
 /** Opens a websocket: `ws` in production, a fake in tests (no test touches aisstream). */
 export type OpenSocket = (url: string, on: SocketEvents) => AisSocket
 
-/** One structured log line. */
-export type LogEvent = { event: string } & Record<string, unknown>
-export type Log = (event: LogEvent) => void
-export const jsonLog: Log = (event) => console.log(JSON.stringify(event))
-
 export type ConnectionOptions = {
   /** The aisstream key, from `AISSTREAM_API_KEY`. Only the worker holds it (ADR 0002). */
   apiKey: string
   openSocket?: OpenSocket
   clock?: Clock
+  /** Structured logs; quiet by default. */
   log?: Log
 }
 
@@ -48,7 +46,7 @@ export function aisstreamConnection({
   apiKey,
   openSocket = wsSocket,
   clock = systemClock,
-  log = jsonLog,
+  log = () => {},
 }: ConnectionOptions): AisstreamConnection {
   const { south, west, north, east } = WATCH_AREA.latLon
   const subscription = JSON.stringify({
@@ -143,11 +141,12 @@ export function aisstreamConnection({
 
 /**
  * A Feed Source on the live aisstream feed: aisstreamConnection's messages through
- * parseAisstreamMessage, logging once a minute how many messages came and which were dropped.
+ * parseAisstreamMessage. Each raw message that yields nothing is logged as `message-dropped` with
+ * its reason, as a Capture replay does, and once a minute a tally of messages and drops.
  */
 export function liveSource(options: ConnectionOptions): FeedSource {
   const connection = aisstreamConnection(options)
-  const { clock = systemClock, log = jsonLog } = options
+  const { clock = systemClock, log = () => {} } = options
   let cancelTally: (() => void) | null = null
 
   return {
@@ -164,7 +163,13 @@ export function liveSource(options: ConnectionOptions): FeedSource {
       }, DROP_TALLY_MS)
       connection.start((raw) => {
         received++
-        for (const message of parseAisstreamMessage(raw, onDrop)) onMessage(message)
+        let reason: DropReason | null = null
+        const messages = parseAisstreamMessage(raw, (why) => {
+          reason = why
+          onDrop(why)
+        })
+        if (messages.length === 0) log({ ...droppedEntry(raw), reason })
+        for (const message of messages) onMessage(message)
       })
     },
     stop() {
@@ -184,9 +189,7 @@ export const wsSocket: OpenSocket = (url, on) => {
   ws.on('open', () => on.open())
   ws.on('message', (data: WebSocket.RawData) => on.message(rawDataToText(data)))
   // `ws` always follows an error with a close event, which is where reconnecting happens.
-  ws.on('error', (error) =>
-    console.log(JSON.stringify({ event: 'aisstream-socket-error', error: error.message })),
-  )
+  ws.on('error', (error) => jsonLog({ event: 'aisstream-socket-error', error: error.message }))
   ws.on('close', () => on.close())
   return {
     send: (text) => ws.send(text),

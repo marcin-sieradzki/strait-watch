@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest'
 import { WebSocketServer } from 'ws'
 import { WATCH_AREA } from '@strait-watch/ais'
 import type { AisMessage } from './feed-source.ts'
+import type { LogEntry } from './log.ts'
 import {
   AISSTREAM_URL,
   liveSource,
-  type LogEvent,
   type OpenSocket,
   type SocketEvents,
   wsSocket,
@@ -73,7 +73,7 @@ const CONFIRMATION = {
 function startLive() {
   const clock = manualClock()
   const aisstream = fakeAisstream()
-  const logs: LogEvent[] = []
+  const logs: LogEntry[] = []
   const received: AisMessage[] = []
   const source = liveSource({
     apiKey: 'test-key',
@@ -194,6 +194,25 @@ describe('the live aisstream Feed Source', () => {
     expect(aisstream.last().closed).toBe(true)
     clock.advance(1_000)
     expect(aisstream.sockets).toHaveLength(2)
+  })
+
+  it('logs each raw message that yields nothing as message-dropped, with why', () => {
+    const { aisstream, logs } = startLive()
+    aisstream.last().open()
+    const { PositionReport } = KATTEGAT_REPORT.Message
+    aisstream.last().receive({
+      ...KATTEGAT_REPORT,
+      Message: { PositionReport: { ...PositionReport, Sog: 85 } },
+    })
+    aisstream.last().receive(KATTEGAT_REPORT)
+    expect(logs.filter((entry) => entry.event === 'message-dropped')).toEqual([
+      {
+        event: 'message-dropped',
+        messageType: 'PositionReport',
+        mmsi: 219000001,
+        reason: 'impossible-speed',
+      },
+    ])
   })
 
   it('logs a tally of dropped messages by reason once a minute', () => {

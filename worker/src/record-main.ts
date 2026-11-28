@@ -7,7 +7,8 @@
  */
 import { createWriteStream } from 'node:fs'
 import { parseArgs } from 'node:util'
-import { aisstreamConnection, jsonLog } from './live-source.ts'
+import { aisstreamConnection } from './live-source.ts'
+import { jsonLog } from './log.ts'
 import { recordCapture } from './record.ts'
 
 const { values } = parseArgs({
@@ -24,7 +25,7 @@ if (!apiKey) throw new Error('AISSTREAM_API_KEY is not set')
 const out = createWriteStream(values.out)
 jsonLog({ event: 'recording', minutes, out: values.out })
 const { messages } = await recordCapture({
-  connection: aisstreamConnection({ apiKey }),
+  connection: aisstreamConnection({ apiKey, log: jsonLog }),
   minutes,
   write: (line) => out.write(line),
 })
