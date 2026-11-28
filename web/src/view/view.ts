@@ -4,7 +4,7 @@
  * and `zoom` when the visitor pulls out of a Close-up; the UI reports picks, Back and Esc. Spec 03
  * drives it too, with `pickStrait` when a Vessel in a Strait is picked.
  */
-import { STRAITS, type StraitId } from '@strait-watch/ais'
+import { straitById, type StraitId } from '@strait-watch/ais'
 
 export type ViewState =
   | { kind: 'overview' }
@@ -31,7 +31,7 @@ const LEAVE_FACTOR = 1.5
 
 /** The camera distance, in metres, past which zooming out of a Strait's Close-up flies back. */
 export function leaveDistance(strait: StraitId): number {
-  const { extent } = straitOf(strait)
+  const { extent } = straitById(strait)
   return LEAVE_FACTOR * Math.max(extent.maxX - extent.minX, extent.maxY - extent.minY)
 }
 
@@ -73,10 +73,4 @@ export function viewedStrait(state: ViewState): StraitId | null {
     default:
       return state.strait
   }
-}
-
-function straitOf(id: StraitId) {
-  const strait = STRAITS.find((s) => s.id === id)
-  if (!strait) throw new Error(`No Strait ${id} in the registry`)
-  return strait
 }

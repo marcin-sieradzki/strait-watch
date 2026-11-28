@@ -157,6 +157,13 @@ export const STRAITS: readonly Strait[] = [
   strait('skagen', 'Skagen', { x: 596_471, y: 6_399_804 }, 5_500),
 ]
 
+/** The registry's entry for a Strait. */
+export function straitById(id: StraitId): Strait {
+  const found = STRAITS.find((s) => s.id === id)
+  if (!found) throw new Error(`No Strait ${id} in the registry`)
+  return found
+}
+
 /** The metre box holding a lat/lon box, found by sampling its edges (they curve in UTM). */
 function boundsOfLatLonBox(box: {
   south: number
