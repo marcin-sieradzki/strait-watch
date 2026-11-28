@@ -3,12 +3,6 @@
   inset: 0;
 }
 
-.stage {
-  position: absolute;
-  inset: 0;
-  touch-action: none;
-}
-
 .credits {
   position: absolute;
   right: max(var(--perron-space-200), env(safe-area-inset-right, 0px));
@@ -16,13 +10,4 @@
   left: max(var(--perron-space-200), env(safe-area-inset-left, 0px));
   inline-size: fit-content;
   margin-inline-start: auto;
-}
-
-.loading {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  padding-inline: var(--perron-space-200);
-  pointer-events: none;
 }

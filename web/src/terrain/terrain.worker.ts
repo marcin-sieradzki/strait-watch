@@ -8,7 +8,7 @@ self.onmessage = async ({ data }: MessageEvent<TerrainRequest>) => {
   let reply: TerrainReply
   try {
     const { header, positions: raw } = await decodeTerrain(data.file)
-    const shade = shadeTerrain(header.spacing, raw)
+    const shade = shadeTerrain(header.spacing, raw, data.lightExaggeration)
     // East, north, height to scene space (space.ts): x east, y up (exaggerated), z minus north.
     const positions = new Float32Array(raw.length)
     for (let i = 0; i < raw.length; i += 3) {

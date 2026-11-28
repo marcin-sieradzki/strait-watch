@@ -1,0 +1,47 @@
+.stage {
+  position: absolute;
+  inset: 0;
+}
+
+.scene {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+
+/* What a reduced-motion flight fades the screen to: the paper. The scene sets its opacity. */
+.veil {
+  position: absolute;
+  inset: 0;
+  background: #eceeee;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding-inline: var(--perron-space-200);
+  pointer-events: none;
+}
+
+.controls {
+  position: absolute;
+  top: max(var(--perron-space-200), env(safe-area-inset-top, 0px));
+  left: max(var(--perron-space-200), env(safe-area-inset-left, 0px));
+  right: max(var(--perron-space-200), env(safe-area-inset-right, 0px));
+  display: grid;
+  justify-items: start;
+  gap: var(--perron-space-200);
+  pointer-events: none;
+}
+
+.controls > * {
+  pointer-events: auto;
+}
+
+.picker {
+  inline-size: min(16rem, 100%);
+}

@@ -1,36 +1,74 @@
 'use client'
 
+import type { StraitId } from '@strait-watch/ais'
 import dynamic from 'next/dynamic'
-import { OVERVIEW_EXAGGERATION, OVERVIEW_URL } from '../terrain/terrain.ts'
+import { useCallback, useRef } from 'react'
+import { OVERVIEW_LOOK, OVERVIEW_URL } from '../terrain/terrain.ts'
+import { useCloseUp } from '../terrain/useCloseUp.ts'
 import { useTerrain } from '../terrain/useTerrain.ts'
+import { useReducedMotion } from '../view/useReducedMotion.ts'
+import { useView } from '../view/useView.ts'
+import { viewedStrait } from '../view/view.ts'
+import { CloseUpPanel } from './CloseUpPanel.tsx'
+import styles from './OverviewStage.module.css'
+import { StraitMarkers } from './StraitMarkers.tsx'
+import { StraitPicker } from './StraitPicker.tsx'
 import { TerrainLoading } from './TerrainLoading.tsx'
 
 // Three and the scene are the heavy part of the page: they load after the shell and the loading
 // state have painted, and never render on the server.
 const Scene = dynamic(() => import('../scene/Scene.tsx').then((m) => m.Scene), { ssr: false })
 
-/** The scene with the Overview's terrain, and the loading state while that terrain downloads. */
-export function OverviewStage({
-  sceneClassName,
-  overlayClassName,
-}: {
-  sceneClassName: string
-  overlayClassName: string
-}) {
-  const terrain = useTerrain(OVERVIEW_URL, OVERVIEW_EXAGGERATION)
+/**
+ * The scene with the Overview's terrain and the loading state while it downloads, the Strait
+ * markers and picker, and the Close-up panel with its Back button. `data-view` names the view
+ * state, for the journeys in `e2e/`.
+ */
+export function OverviewStage() {
+  const terrain = useTerrain(OVERVIEW_URL, OVERVIEW_LOOK)
+  const [view, dispatch] = useView()
+  const strait = viewedStrait(view)
+  const closeUp = useCloseUp(strait)
+  const reducedMotion = useReducedMotion()
+  const veil = useRef<HTMLDivElement | null>(null)
+  const markers = useRef(new Map<StraitId, HTMLElement>())
+  const pick = useCallback(
+    (id: StraitId) => dispatch({ type: 'pickStrait', strait: id }),
+    [dispatch],
+  )
+  const entering = view.kind === 'flyingToStrait' || view.kind === 'closeUp' ? view.strait : null
+
   return (
-    <>
+    <div className={styles.stage} data-view={view.kind}>
       <Scene
-        className={sceneClassName}
+        className={styles.scene}
         terrain={terrain.status === 'ready' ? terrain.terrain : null}
+        closeUp={closeUp.status === 'ready' ? closeUp.value : null}
+        view={view}
+        onViewEvent={dispatch}
+        reducedMotion={reducedMotion}
+        veilRef={veil}
+        markersRef={markers}
       />
+      <div ref={veil} className={styles.veil} aria-hidden />
+      {view.kind === 'overview' ? <StraitMarkers markersRef={markers} onPick={pick} /> : null}
       {terrain.status === 'ready' ? null : (
         <TerrainLoading
-          className={overlayClassName}
+          className={styles.loading}
           failed={terrain.status === 'failed'}
           progress={terrain.status === 'loading' ? terrain.progress : null}
         />
       )}
-    </>
+      <div className={styles.controls}>
+        <StraitPicker className={styles.picker} strait={entering} onPick={pick} />
+        {entering ? (
+          <CloseUpPanel
+            strait={entering}
+            status={closeUp.status}
+            onBack={() => dispatch({ type: 'back' })}
+          />
+        ) : null}
+      </div>
+    </div>
   )
 }

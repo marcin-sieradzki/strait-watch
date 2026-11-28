@@ -11,12 +11,18 @@ const LIGHT = (() => {
   const length = Math.hypot(x, y, z)
   return [x / length, y / length, z / length] as const
 })()
-/** The prototype shades the Overview as if ×60, far steeper than it draws it, so relief reads. */
-const LIGHT_EXAGGERATION = 60
 const CAVITY_REACH = 3
 
-/** `points` holds east, north, height triplets in metres; returns one grey per point. */
-export function shadeTerrain(spacing: number, points: Float32Array): Float32Array {
+/**
+ * `points` holds east, north, height triplets in metres; returns one grey per point, lit as if
+ * the land were `lightExaggeration` times taller, so relief reads (the prototype lit the Overview
+ * ×60 and the Close-ups ×22, far steeper than it drew them).
+ */
+export function shadeTerrain(
+  spacing: number,
+  points: Float32Array,
+  lightExaggeration: number,
+): Float32Array {
   const count = points.length / 3
   const shade = new Float32Array(count)
   if (count === 0) return shade
@@ -45,7 +51,7 @@ export function shadeTerrain(spacing: number, points: Float32Array): Float32Arra
   const at = (c: number, r: number) =>
     c < 0 || c >= cols || r < 0 || r >= rows ? 0 : grid[r * cols + c]!
 
-  const k = LIGHT_EXAGGERATION / (2 * spacing)
+  const k = lightExaggeration / (2 * spacing)
   for (let i = 0; i < count; i++) {
     const [c, r] = cellOf(i)
     const h = points[i * 3 + 2]!
@@ -60,7 +66,7 @@ export function shadeTerrain(spacing: number, points: Float32Array): Float32Arra
         at(c, r - CAVITY_REACH) +
         at(c, r + CAVITY_REACH)) /
       4
-    const cavity = Math.min(1, Math.max(-1, (h - around) * LIGHT_EXAGGERATION * 0.06))
+    const cavity = Math.min(1, Math.max(-1, (h - around) * lightExaggeration * 0.06))
     const value = 0.38 + 0.66 * lit ** 1.3 + 0.1 * cavity + (noise(i) - 0.5) * 0.05
     shade[i] = Math.min(1, Math.max(0.22, value))
   }

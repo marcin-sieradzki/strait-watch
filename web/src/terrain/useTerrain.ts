@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { preload } from 'react-dom'
-import { loadTerrain, type Terrain } from './terrain.ts'
+import { loadTerrain, type Terrain, type TerrainLook } from './terrain.ts'
 
 export type TerrainState =
   | { status: 'loading'; progress: number | null }
@@ -10,7 +10,7 @@ export type TerrainState =
   | { status: 'failed' }
 
 /** Loads a terrain file once, reporting progress in whole percent so React redraws rarely. */
-export function useTerrain(url: string, exaggeration: number): TerrainState {
+export function useTerrain(url: string, look: TerrainLook): TerrainState {
   // Start the download with the page, before the scene's code arrives.
   preload(url, { as: 'fetch', crossOrigin: 'anonymous' })
   const [state, setState] = useState<TerrainState>({ status: 'loading', progress: null })
@@ -25,7 +25,7 @@ export function useTerrain(url: string, exaggeration: number): TerrainState {
           : { status: 'loading', progress },
       )
     }
-    loadTerrain(url, exaggeration, onProgress, abort.signal).then(
+    loadTerrain(url, look, onProgress, abort.signal).then(
       (terrain) => setState({ status: 'ready', terrain }),
       (error: unknown) => {
         if (abort.signal.aborted) return
@@ -34,7 +34,7 @@ export function useTerrain(url: string, exaggeration: number): TerrainState {
       },
     )
     return () => abort.abort()
-  }, [url, exaggeration])
+  }, [url, look])
 
   return state
 }

@@ -1,13 +1,24 @@
-import type { TerrainHeader } from '@strait-watch/ais'
+import { closeUpFileName, type StraitId, type TerrainHeader } from '@strait-watch/ais'
+
+/** How a terrain file is drawn: its heights ×`exaggeration`, lit as if ×`lightExaggeration`. */
+export type TerrainLook = { exaggeration: number; lightExaggeration: number }
 
 /** The Overview file the bake writes into `web/public/terrain`. */
 export const OVERVIEW_URL = '/terrain/overview.bin'
 
 /**
- * How much taller than life the Overview's land is drawn: the prototype's ×12. The bake's spec for
- * the file (`bake/src/terrain-files.ts`) uses the same figure to decide where faces are steep.
+ * The prototype's Overview: drawn ×12, lit ×60. The bake's spec for the file
+ * (`bake/src/terrain-files.ts`) uses the same ×12 to decide where faces are steep.
  */
-export const OVERVIEW_EXAGGERATION = 12
+export const OVERVIEW_LOOK: TerrainLook = { exaggeration: 12, lightExaggeration: 60 }
+
+/** A Strait's Close-up file, as the bake names it. */
+export function closeUpUrl(strait: StraitId): string {
+  return `/terrain/${closeUpFileName(strait)}.bin`
+}
+
+/** The prototype's Close-ups: drawn ×8 (as the bake's spec says), lit ×22. */
+export const CLOSE_UP_LOOK: TerrainLook = { exaggeration: 8, lightExaggeration: 22 }
 
 /** A terrain file made ready to draw, off the main thread. */
 export type Terrain = {
@@ -18,7 +29,7 @@ export type Terrain = {
   shade: Float32Array
 }
 
-export type TerrainRequest = { file: ArrayBuffer; exaggeration: number }
+export type TerrainRequest = { file: ArrayBuffer } & TerrainLook
 export type TerrainReply = ({ ok: true } & Terrain) | { ok: false; message: string }
 
 /**
@@ -27,7 +38,7 @@ export type TerrainReply = ({ ok: true } & Terrain) | { ok: false; message: stri
  */
 export async function loadTerrain(
   url: string,
-  exaggeration: number,
+  look: TerrainLook,
   onProgress: (done: number | null) => void,
   signal: AbortSignal,
 ): Promise<Terrain> {
@@ -61,7 +72,7 @@ export async function loadTerrain(
         if (data.ok) resolve({ header: data.header, positions: data.positions, shade: data.shade })
         else reject(new Error(data.message))
       }
-      const request: TerrainRequest = { file: file.buffer, exaggeration }
+      const request: TerrainRequest = { file: file.buffer, ...look }
       worker.postMessage(request, [file.buffer])
     })
   } finally {
