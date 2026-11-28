@@ -1,17 +1,62 @@
 import { isInWatchArea } from '@strait-watch/ais'
 import type { AisMessage, TransponderFacts } from './feed-source.ts'
 
+/** Why parseAisstreamMessage dropped a message, or part of one. */
+export type DropReason =
+  /** Not one of the five message types we subscribe to, or not shaped like one. */
+  | 'unsupported'
+  /** aisstream marked it `Valid: false`. */
+  | 'invalid'
+  /** The MMSI is not a ship station's (see isShipMmsi). */
+  | 'bad-mmsi'
+  /** A Position Report whose latitude or longitude is "not available" or out of range. */
+  | 'no-position'
+  | 'outside-watch-area'
+  /** A Position Report faster than MAX_SOG_KNOTS. */
+  | 'impossible-speed'
+
+/** No ship in the Watch Area goes faster; the fastest ferries make about 40 knots. */
+export const MAX_SOG_KNOTS = 60
+
+/**
+ * Whether an MMSI belongs to a ship station: 9 digits starting with a ship MID (2xx to 7xx).
+ * Coast stations (00 + MID), group calls (0 + MID), SAR aircraft (111), aids to navigation (99),
+ * craft associated with a parent ship (98) and AIS-SART/MOB/EPIRB devices (970/972/974) are not
+ * Vessels, and nor is anything that isn't 9 digits.
+ */
+export function isShipMmsi(mmsi: number): boolean {
+  return Number.isInteger(mmsi) && mmsi >= 200_000_000 && mmsi <= 799_999_999
+}
+
 /**
  * Parses one raw aisstream message (see the aisstream API notes) into the messages the worker
- * uses. Sentinel "not available" values become null or are left out. Anything that isn't one of
- * the five message types we subscribe to, or is marked invalid, or has no position inside the
- * Watch Area, yields nothing.
+ * uses. Sentinel "not available" values become null or are left out. Junk yields nothing and is
+ * reported to `onDrop`: anything that isn't one of the five message types we subscribe to, is
+ * marked invalid or comes from a non-ship MMSI, and Position Reports with no position, a position
+ * outside the Watch Area or an impossible speed.
  */
-export function parseAisstreamMessage(raw: unknown): AisMessage[] {
-  if (!isRecord(raw) || typeof raw.MessageType !== 'string' || !isRecord(raw.Message)) return []
+export function parseAisstreamMessage(
+  raw: unknown,
+  onDrop: (reason: DropReason) => void = () => {},
+): AisMessage[] {
+  if (!isRecord(raw) || typeof raw.MessageType !== 'string' || !isRecord(raw.Message)) {
+    onDrop('unsupported')
+    return []
+  }
   const body = raw.Message[raw.MessageType]
-  if (!isRecord(body) || body.Valid === false || typeof body.UserID !== 'number') return []
+  if (!isRecord(body) || typeof body.UserID !== 'number' || !TYPES.has(raw.MessageType)) {
+    onDrop('unsupported')
+    return []
+  }
+  if (body.Valid === false) {
+    onDrop('invalid')
+    return []
+  }
   const mmsi = body.UserID
+  if (!isShipMmsi(mmsi)) {
+    onDrop('bad-mmsi')
+    return []
+  }
 
   switch (raw.MessageType) {
     case 'PositionReport':
@@ -19,12 +64,13 @@ export function parseAisstreamMessage(raw: unknown): AisMessage[] {
         mmsi,
         body,
         num(body.NavigationalStatus, (v) => v !== 15),
+        onDrop,
       )
     case 'StandardClassBPositionReport':
-      return position(mmsi, body, null)
+      return position(mmsi, body, null, onDrop)
     case 'ExtendedClassBPositionReport':
       return [
-        ...position(mmsi, body, null),
+        ...position(mmsi, body, null, onDrop),
         factsMessage(mmsi, {
           name: text(body.Name),
           shipType: num(body.Type, (v) => v > 0),
@@ -65,14 +111,32 @@ export function parseAisstreamMessage(raw: unknown): AisMessage[] {
   }
 }
 
+/** The message types the live subscription asks for, and the only ones parsed. */
+export const AIS_MESSAGE_TYPES = [
+  'PositionReport',
+  'StandardClassBPositionReport',
+  'ExtendedClassBPositionReport',
+  'ShipStaticData',
+  'StaticDataReport',
+] as const
+const TYPES: ReadonlySet<string> = new Set(AIS_MESSAGE_TYPES)
+
 function position(
   mmsi: number,
   body: Record<string, unknown>,
   navStatus: number | null,
+  onDrop: (reason: DropReason) => void,
 ): AisMessage[] {
   const lat = num(body.Latitude, (v) => v >= -90 && v <= 90)
   const lon = num(body.Longitude, (v) => v >= -180 && v <= 180)
-  if (lat === null || lon === null || !isInWatchArea(lat, lon)) return []
+  const sog = num(body.Sog, (v) => v >= 0 && v < 102.3)
+  const drop = (reason: DropReason) => {
+    onDrop(reason)
+    return []
+  }
+  if (lat === null || lon === null) return drop('no-position')
+  if (!isInWatchArea(lat, lon)) return drop('outside-watch-area')
+  if (sog !== null && sog > MAX_SOG_KNOTS) return drop('impossible-speed')
   return [
     {
       kind: 'position',
@@ -80,7 +144,7 @@ function position(
       lat,
       lon,
       cog: num(body.Cog, (v) => v >= 0 && v < 360),
-      sog: num(body.Sog, (v) => v >= 0 && v < 102.3),
+      sog,
       heading: num(body.TrueHeading, (v) => v >= 0 && v < 360),
       navStatus,
     },

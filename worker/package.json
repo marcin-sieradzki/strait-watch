@@ -5,14 +5,17 @@
   "type": "module",
   "scripts": {
     "dev": "tsx src/main.ts",
+    "record": "tsx src/record-main.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
   "dependencies": {
     "@strait-watch/ais": "*",
-    "@upstash/redis": "^1.41.1"
+    "@upstash/redis": "^1.41.1",
+    "ws": "^8.23.1"
   },
   "devDependencies": {
+    "@types/ws": "^8.18.2",
     "tsx": "^4.21.0"
   }
 }
