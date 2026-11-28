@@ -1,6 +1,6 @@
 import { Attribution } from '@mylder/perron'
 
-/** The always-visible credit line: the AIS stream, the map (OSM's ODbL requires it) and the elevation. */
+/** The always-visible credit line: the AIS stream, and the map (OSM's ODbL requires it). */
 export function Credits({ className }: { className?: string }) {
   return (
     <Attribution className={className}>
@@ -11,10 +11,6 @@ export function Credits({ className }: { className?: string }) {
       · Map ©{' '}
       <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
         OpenStreetMap contributors
-      </a>{' '}
-      · Elevation:{' '}
-      <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noreferrer">
-        AWS Terrain Tiles
       </a>
     </Attribution>
   )
