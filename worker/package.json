@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx src/main.ts",
+    "record": "tsx src/record-main.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
