@@ -51,7 +51,7 @@ One of a fixed, curated set of narrow waters (Øresund, Storebælt, Lillebælt, 
 _Avoid_: Zone, area, region
 
 **Close-up**:
-The high-detail point-cloud view of one Strait that the camera flies into when a Vessel there is picked.
+The high-detail view of one Strait that the camera flies into when a Vessel there is picked: its fine flat land (harbours, piers, small islands) fades in over the Overview's.
 _Avoid_: Zoom, detail view, inset
 
 ## The worker

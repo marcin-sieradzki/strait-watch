@@ -9,10 +9,9 @@ import { useFeed, useFeedNotice } from '../feed/useFeed.ts'
 import { usePickVessel } from '../picking/usePickVessel.ts'
 import { VesselHoverName, type HoverReporter } from '../picking/VesselHoverName.tsx'
 import type { VesselHover } from '../picking/VesselPicking.tsx'
-import { OVERVIEW_LAND_URL } from '../land/land.ts'
+import { OVERVIEW_LAND_URL, closeUpLandUrl } from '../land/land.ts'
 import { useLand } from '../land/useLand.ts'
 import { SEA } from '../scene/colours.ts'
-import { useCloseUp } from '../terrain/useCloseUp.ts'
 import { VesselSearch } from '../search/VesselSearch.tsx'
 import { useReducedMotion } from '../view/useReducedMotion.ts'
 import { usePhoneViewport } from '../view/usePhoneViewport.ts'
@@ -31,7 +30,8 @@ const VEIL_STYLE = { background: SEA }
 const Scene = dynamic(() => import('../scene/Scene.tsx').then((m) => m.Scene), { ssr: false })
 
 /**
- * The scene with the Overview's flat land (the sea alone until it has loaded, or if it can't),
+ * The scene with the Overview's flat land (the sea alone until it has loaded, or if it can't) and
+ * the fine land of the Close-up being entered, shown or left,
  * the Vessels streamed from the worker and the Feed Notice when they may not be current, the Strait markers, the top bar with the Strait buttons and search, and the Close-up panel with its Back button. `data-view` names the view
  * state and `data-picked` the picked Vessel's MMSI, for the journeys in `e2e/`.
  *
@@ -43,7 +43,7 @@ export function OverviewStage() {
   const land = useLand(OVERVIEW_LAND_URL)
   const [view, dispatch] = useView()
   const strait = viewedStrait(view)
-  const closeUp = useCloseUp(strait)
+  const closeUp = useLand(strait ? closeUpLandUrl(strait) : null)
   const reducedMotion = useReducedMotion()
   const phone = usePhoneViewport()
   const veil = useRef<HTMLDivElement | null>(null)
@@ -68,7 +68,7 @@ export function OverviewStage() {
       <Scene
         className={styles.scene}
         land={land}
-        closeUp={closeUp.status === 'ready' ? closeUp.value : null}
+        closeUp={closeUp}
         view={view}
         onViewEvent={dispatch}
         reducedMotion={reducedMotion}
@@ -97,11 +97,7 @@ export function OverviewStage() {
           <VesselSearch className={styles.search} store={feed.store} onPick={pickVessel} />
         </Surface>
         {entering ? (
-          <CloseUpPanel
-            strait={entering}
-            status={closeUp.status}
-            onBack={() => dispatch({ type: 'back' })}
-          />
+          <CloseUpPanel strait={entering} onBack={() => dispatch({ type: 'back' })} />
         ) : null}
       </div>
       {picked === null ? null : (

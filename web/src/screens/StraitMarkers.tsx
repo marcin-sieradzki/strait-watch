@@ -5,7 +5,7 @@ import styles from './StraitMarkers.module.css'
 
 /**
  * A marker on each Strait in the Overview, so visitors see where there is more to fly into: a
- * solid Perron Button, so it reads over the terrain, that flies into its Close-up. The scene moves
+ * solid Perron Button, so it reads over the map, that flies into its Close-up. The scene moves
  * each one over its Strait every frame through `markersRef`, so React never re-renders them as the
  * camera moves.
  */

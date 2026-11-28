@@ -6,28 +6,31 @@ import { preload } from 'react-dom'
 import { loadLand } from './land.ts'
 
 /**
- * A Land Shape file, once loaded; null while it loads, and for good if it is missing or fails, so
- * the scene draws the sea alone. The page's head preloads it, so the download starts with the page,
- * before the scene's code arrives.
+ * The Land Shape file at `url`, once loaded; null while it loads, while no file is wanted (`url`
+ * null), and for good if it is missing or fails, so the scene draws what lies under it alone. A
+ * file loaded for an earlier `url` is never returned for this one. The page's head preloads the
+ * file, so the download starts with the page, before the scene's code arrives; the browser's
+ * cache keeps it for the next time.
  */
-export function useLand(url: string): LandShape | null {
-  preload(url, { as: 'fetch', crossOrigin: 'anonymous' })
-  const [land, setLand] = useState<LandShape | null>(null)
+export function useLand(url: string | null): LandShape | null {
+  if (url !== null) preload(url, { as: 'fetch', crossOrigin: 'anonymous' })
+  const [loaded, setLoaded] = useState<{ url: string; land: LandShape | null } | null>(null)
 
   useEffect(() => {
+    if (url === null) return
     const abort = new AbortController()
     loadLand(url, { signal: abort.signal }).then(
-      (loaded) => {
-        if (loaded === null) console.warn(`${url} is not baked yet: drawing the sea alone`)
-        setLand(loaded)
+      (land) => {
+        if (land === null) console.warn(`${url} is not baked yet: leaving it out`)
+        if (!abort.signal.aborted) setLoaded({ url, land })
       },
       (error: unknown) => {
         if (abort.signal.aborted) return
-        console.error('The land did not load', error)
+        console.error(`${url} did not load`, error)
       },
     )
     return () => abort.abort()
   }, [url])
 
-  return land
+  return loaded !== null && loaded.url === url ? loaded.land : null
 }

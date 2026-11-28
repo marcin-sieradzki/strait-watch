@@ -5,7 +5,6 @@ const { defaultBrowserType: _, ...pixel } = devices['Pixel 7']
 test.use(pixel)
 
 const FLIGHT = { timeout: 15_000 }
-const LOAD = { timeout: 60_000 }
 
 test('on a phone, shows the Overview and enters Øresund with a tap', async ({ page }) => {
   await page.goto('/')
@@ -17,9 +16,6 @@ test('on a phone, shows the Overview and enters Øresund with a tap', async ({ p
   await expect(page.getByRole('heading', { name: 'Øresund' })).toBeVisible()
   // On a phone the Strait buttons are a Select, showing the Strait the camera is in.
   await expect(page.getByRole('combobox', { name: 'Strait' })).toContainText('Øresund')
-  await expect(page.getByRole('progressbar', { name: 'Loading the Øresund close-up' })).toBeHidden(
-    LOAD,
-  )
 
   await page.getByRole('button', { name: 'Back to the Overview' }).tap()
   await expect(view).toHaveAttribute('data-view', 'overview', FLIGHT)

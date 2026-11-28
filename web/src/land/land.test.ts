@@ -1,6 +1,6 @@
 import { SCENE_ORIGIN, decodeLandShape, encodeLandShape, type LandShape } from '@strait-watch/ais'
 import { describe, expect, it } from 'vitest'
-import { coastGlow, landPositions, loadLand } from './land.ts'
+import { closeUpLandUrl, coastGlow, landPositions, loadLand } from './land.ts'
 
 const EXTENT = {
   minX: SCENE_ORIGIN.x,
@@ -24,6 +24,12 @@ function file(vertices: number[], triangles: number[]): Uint8Array {
 const DIAMOND = file([5_000, 3_000, 7_000, 5_000, 5_000, 7_000, 3_000, 5_000], [0, 1, 2, 0, 2, 3])
 
 const fetchOf = (response: Response) => async () => response
+
+describe('the land files', () => {
+  it('fetches a Strait’s Close-up from the file the bake names after it', () => {
+    expect(closeUpLandUrl('oresund')).toBe('/land/closeup-oresund.bin')
+  })
+})
 
 describe('loading the land', () => {
   it('decodes the file the bake wrote', async () => {

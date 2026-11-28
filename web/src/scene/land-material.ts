@@ -1,9 +1,21 @@
-import { Color, ShaderMaterial, UniformsLib, UniformsUtils, Vector3, type Vector4 } from 'three'
+import {
+  Color,
+  ShaderMaterial,
+  UniformsLib,
+  UniformsUtils,
+  Vector3,
+  type IUniform,
+  type Vector4,
+} from 'three'
 
 /**
  * The flat land's materials. Colours are sRGB 0–1 and written to the screen as is (the canvas is
- * `flat`), like the beads'. Both fade into the sea with the scene's fog, and towards the edge of
- * their file over `edgeFade` metres, so the straight cut at the file's extent never shows.
+ * `flat`). Both fade into the sea with the scene's fog, and towards the edge of their file over
+ * `edgeFade` metres, so the straight cut at the file's extent never shows.
+ *
+ * A Close-up's land lies over the Overview's, so it passes a `fade`: the share of it drawn, which
+ * the scene moves as the camera arrives and leaves. Faded, it turns see-through rather than to sea,
+ * at its file's edge too, so the Overview's land shows through it there.
  */
 const edgeChunk = /* glsl */ `
   uniform vec4 uEdge;
@@ -52,15 +64,28 @@ const landFragment = /* glsl */ `
   }
 `
 
+const fadingFragment = /* glsl */ `
+  uniform vec3 uColour;
+  uniform float uFade;
+  ${edgeChunk}
+
+  void main() {
+    float fog = smoothstep(fogNear, fogFar, vDist);
+    gl_FragColor = vec4(mix(uColour, uSea, fog), uFade * inside());
+  }
+`
+
 const glowFragment = /* glsl */ `
   uniform vec3 uColour;
   uniform float uOpacity;
   varying float vStrength;
   ${edgeChunk}
 
+  uniform float uFade;
+
   void main() {
     // Strongest on the coast, easing out to nothing at the ribbon's seaward edge.
-    float glow = vStrength * vStrength * uOpacity * inside();
+    float glow = vStrength * vStrength * uOpacity * uFade * inside();
     gl_FragColor = vec4(intoSea(uColour), glow);
   }
 `
@@ -75,6 +100,8 @@ type Options = {
   edgeFade: number
   colour: string
   sea: string
+  /** A Close-up's share drawn, 0–1, shared with the scene; the Overview's land has none. */
+  fade?: IUniform<number>
 }
 
 function uniforms({ edge, edgeFade, colour, sea }: Options) {
@@ -89,27 +116,40 @@ function uniforms({ edge, edgeFade, colour, sea }: Options) {
   ])
 }
 
-/** The land's flat fill. Opaque, but it neither tests nor writes depth: it lies on the sea. */
+/**
+ * The land's flat fill, never writing depth: it lies on the sea. The Overview's is opaque and tests
+ * no depth either. A Close-up's (`fade`) is see-through, so it draws after the Vessels and tests
+ * depth to stay under them.
+ */
 export function landMaterial(options: Options): ShaderMaterial {
-  return new ShaderMaterial({
+  const { fade } = options
+  const material = new ShaderMaterial({
     uniforms: uniforms(options),
     vertexShader,
-    fragmentShader: landFragment,
+    fragmentShader: fade ? fadingFragment : landFragment,
     fog: true,
-    depthTest: false,
+    transparent: fade !== undefined,
+    depthTest: fade !== undefined,
     depthWrite: false,
   })
+  // Shared, not merged: merging copies, and the material must see the fade move.
+  if (fade) material.uniforms.uFade = fade
+  return material
 }
 
 /** The coast glow's ribbons, at `opacity` on the coast. Hidden under anything drawn over the sea. */
 export function glowMaterial(options: Options & { opacity: number }): ShaderMaterial {
   const material = new ShaderMaterial({
-    uniforms: UniformsUtils.merge([uniforms(options), { uOpacity: { value: options.opacity } }]),
+    uniforms: UniformsUtils.merge([
+      uniforms(options),
+      { uOpacity: { value: options.opacity }, uFade: { value: 1 } },
+    ]),
     vertexShader,
     fragmentShader: glowFragment,
     fog: true,
     transparent: true,
     depthWrite: false,
   })
+  if (options.fade) material.uniforms.uFade = options.fade
   return material
 }
