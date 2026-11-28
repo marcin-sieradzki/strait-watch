@@ -1,0 +1,130 @@
+import { describe, expect, it, vi } from 'vitest'
+import { createFeedClient } from './feed-client.ts'
+import { captureFeed } from './testing/capture-feed.ts'
+import { createVesselStore } from './vessel-store.ts'
+
+const FEED_URL = 'http://worker.test'
+
+function connect() {
+  const feed = captureFeed()
+  const store = createVesselStore()
+  const client = createFeedClient({ url: FEED_URL, store, fetch: feed.fetch, clock: feed.clock })
+  client.start()
+  return { feed, store, client }
+}
+
+const byMmsi = (vessels: { mmsi: number }[]) => [...vessels].sort((a, b) => a.mmsi - b.mmsi)
+
+describe('Feed Client on a Capture', () => {
+  it('fetches the worker’s event stream', async () => {
+    const { feed, client } = connect()
+    await vi.waitFor(() => expect(feed.requests).toEqual(['http://worker.test/events']))
+    client.stop()
+  })
+
+  it('leaves the store holding every Vessel the snapshot carried', async () => {
+    const { feed, store, client } = connect()
+    feed.replay(60_000)
+    await vi.waitFor(() => expect(feed.requests).toHaveLength(1))
+    feed.sendSnapshot()
+    await vi.waitFor(() => expect(store.size()).toBe(feed.registry.size()))
+    expect(store.size()).toBeGreaterThan(100)
+    expect(byMmsi(store.vessels())).toEqual(byMmsi(feed.registry.snapshot()))
+    // ISLE OF JURA lies moored off Lolland from the Capture's first second.
+    expect(store.get(232021966)).toMatchObject({ mmsi: 232021966, navStatus: 5, sog: 0 })
+    client.stop()
+  })
+
+  it('applies each batch: changed Vessels replace their records, new ones are added', async () => {
+    const { feed, store, client } = connect()
+    feed.replay(60_000)
+    await vi.waitFor(() => expect(feed.requests).toHaveLength(1))
+    feed.sendSnapshot()
+    const atSnapshot = feed.registry.size()
+    // The rest of the Capture, a batch a second.
+    feed.stream(8 * 60_000)
+    await vi.waitFor(() => expect(store.size()).toBe(feed.registry.size()))
+    expect(store.size()).toBeGreaterThan(atSnapshot)
+    expect(byMmsi(store.vessels())).toEqual(byMmsi(feed.registry.snapshot()))
+    client.stop()
+  })
+
+  it('drops the Vessels a batch removes', async () => {
+    const { feed, store, client } = connect()
+    await vi.waitFor(() => expect(feed.requests).toHaveLength(1))
+    feed.sendSnapshot()
+    feed.stream(8 * 60_000)
+    await vi.waitFor(() => expect(store.size()).toBeGreaterThan(100))
+    // Half an hour after the Capture ends, the worker has removed every Vessel.
+    feed.stream(31 * 60_000)
+    await vi.waitFor(() => expect(store.size()).toBe(0))
+    expect(store.get(232021966)).toBeUndefined()
+    client.stop()
+  })
+
+  it('is open once the stream answers, and closed when it ends', async () => {
+    const { feed, client } = connect()
+    expect(client.status()).toBe('connecting')
+    await vi.waitFor(() => expect(client.status()).toBe('open'))
+    feed.end()
+    await vi.waitFor(() => expect(client.status()).toBe('closed'))
+  })
+
+  it('tells subscribers when the status changes', async () => {
+    const { feed, client } = connect()
+    const seen: string[] = []
+    client.subscribe(() => seen.push(client.status()))
+    await vi.waitFor(() => expect(seen).toEqual(['open']))
+    feed.end()
+    await vi.waitFor(() => expect(seen).toEqual(['open', 'closed']))
+  })
+
+  it('stamps the last event with server time, heartbeats included', async () => {
+    const { feed, client } = connect()
+    expect(client.lastEventAt()).toBeNull()
+    await vi.waitFor(() => expect(client.status()).toBe('open'))
+    feed.sendSnapshot()
+    await vi.waitFor(() =>
+      expect(client.lastEventAt()).toBe(Date.parse('2026-11-28T13:13:30.000Z')),
+    )
+    feed.replay(15_000)
+    feed.ping()
+    await vi.waitFor(() =>
+      expect(client.lastEventAt()).toBe(Date.parse('2026-11-28T13:13:45.000Z')),
+    )
+    client.stop()
+  })
+})
+
+describe('Vessel Store server time', () => {
+  it('reads the server’s clock from the browser’s, by the offset the last event showed', () => {
+    const store = createVesselStore()
+    expect(store.serverNow(1_000)).toBeNull()
+    // The server stamped this event 5 s ahead of the browser's clock.
+    store.applySnapshot({ serverTime: 105_000, vessels: [] }, 100_000)
+    expect(store.serverNow(100_000)).toBe(105_000)
+    expect(store.serverNow(130_000)).toBe(135_000)
+    store.applyBatch({ serverTime: 131_000, changed: [], removed: [] }, 130_000)
+    expect(store.serverNow(130_000)).toBe(131_000)
+  })
+})
+
+describe('Vessel Store changes', () => {
+  it('tells subscribers what each event changed and removed, a fresh snapshot included', async () => {
+    const { feed, store, client } = connect()
+    const changes: { changed: number; removed: number[] }[] = []
+    store.subscribe(({ changed, removed }) => changes.push({ changed: changed.length, removed }))
+    feed.replay(60_000)
+    await vi.waitFor(() => expect(client.status()).toBe('open'))
+    feed.sendSnapshot()
+    await vi.waitFor(() => expect(changes).toHaveLength(1))
+    expect(changes[0]).toEqual({ changed: feed.registry.size(), removed: [] })
+    expect(store.version()).toBe(1)
+    // A snapshot without ISLE OF JURA, as after a reconnect once the worker had removed it.
+    const vessels = store.vessels().filter((vessel) => vessel.mmsi !== 232021966)
+    store.applySnapshot({ serverTime: feed.clock.now(), vessels }, feed.clock.now())
+    expect(changes[1]).toEqual({ changed: vessels.length, removed: [232021966] })
+    expect(store.version()).toBe(2)
+    client.stop()
+  })
+})
