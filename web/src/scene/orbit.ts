@@ -1,5 +1,5 @@
 import { WATCH_AREA, toScene, type Strait, type UtmBox } from '@strait-watch/ais'
-import { MathUtils, Vector3 } from 'three'
+import { MathUtils, TOUCH, Vector3 } from 'three'
 import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { leaveDistance } from '../view/view.ts'
 import { overviewCamera } from './overview-camera.ts'
@@ -42,6 +42,8 @@ function limit(controls: OrbitControls, minDistance: number, maxDistance: number
   controls.dampingFactor = 0.07
   controls.zoomSpeed = 1.2
   controls.screenSpacePanning = false
+  // One finger orbits; two pinch to zoom and drag to pan (touch.test.ts).
+  controls.touches = { ONE: TOUCH.ROTATE, TWO: TOUCH.DOLLY_PAN }
   controls.minDistance = minDistance
   controls.maxDistance = maxDistance
   controls.minPolarAngle = MIN_POLAR
