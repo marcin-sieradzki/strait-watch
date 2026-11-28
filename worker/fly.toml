@@ -1,0 +1,50 @@
+# The live feed worker on Fly.io (ADR 0007): exactly one 256 MB shared-cpu-1x Machine in
+# Stockholm that never stops. One Machine, because aisstream allows 3 connections per key and
+# two workers would split the audience: always deploy with --ha=false.
+# Deploy from the repo root: see "Deploying the worker" in README.md.
+# worker/src/deploy-config.test.ts guards these settings.
+
+app = "strait-watch-worker"
+primary_region = "arn"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  NODE_ENV = "production"
+  PORT = "8080"
+  # Allow previews from the Mylder Vercel team only (origins.ts); production and localhost stay allowed.
+  VERCEL_SCOPE = "mylder"
+  # Secrets, set with `fly secrets set`: AISSTREAM_API_KEY, UPSTASH_REDIS_REST_URL,
+  # UPSTASH_REDIS_REST_TOKEN.
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  # Each SSE client is one long-lived connection. The worker refuses clients past MAX_CLIENTS
+  # (500) with a 503; the proxy's limits sit above that so the worker's cap is the one that bites.
+  [http_service.concurrency]
+    type = "connections"
+    soft_limit = 500
+    hard_limit = 600
+
+  [http_service.http_options]
+    idle_timeout = 600
+
+  # /health answers 200 even while aisstream is quiet, so a quiet stream never fails a deploy.
+  [[http_service.checks]]
+    grace_period = "10s"
+    interval = "15s"
+    timeout = "2s"
+    method = "GET"
+    path = "/health"
+    [http_service.checks.headers]
+      X-Forwarded-Proto = "https"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

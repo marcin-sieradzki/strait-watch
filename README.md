@@ -29,18 +29,35 @@ A live 3D view of ship traffic in Danish waters. A stippled point-cloud overview
 
 Node 22 (`.nvmrc`). npm workspaces, each with its own `typecheck` and `test` scripts that the root runs:
 
-- `ais`: the shared geo module (`ais/src/geo.ts`: UTM 32N projection, scene origin, Watch Area and Strait registry), and later the AIS message and Vessel types.
+- `ais`: the shared geo module (`ais/src/geo.ts`: UTM 32N projection, scene origin, Watch Area and Strait registry), the terrain file format (`ais/src/terrain-file.ts`) and the worker's wire format (`ais/src/wire.ts`: the Vessel record and the `snapshot` and `batch` events).
 - `bake`: the terrain bake. It samples DEM heights from AWS Terrain Tiles and land against sea from OSM land polygons (osmdata.openstreetmap.de's split land polygons), caches both in `.cache/bake` (gitignored; the land polygons are about 1 GB unpacked) and writes quantised, gzip-compressed point clouds to `web/public/terrain` (format: `ais/src/terrain-file.ts`). What it bakes: `bake/src/terrain-files.ts`.
 - `web`: the Next.js app.
+- `worker`: the live feed worker (spec #2). It feeds a Vessel Registry from aisstream when `AISSTREAM_API_KEY` is set, and otherwise replays a Capture, and streams it over SSE at `GET /events`; `GET /health` always answers 200 with `lastMessageAgeMs`, `vessels` and `clients`. Past `MAX_CLIENTS` browsers (default 500), `/events` answers 503. Logs are JSON lines on stdout. Run it locally with `npm run dev:worker` (no API key; `CAPTURE`, `SPEED`, `LOOP` and `PORT` env vars pick the Capture, the replay speed, whether it loops (default on, `LOOP=0` plays once) and the port, default 8080). To record a Capture, copy `worker/.env.example` to `worker/.env` (gitignored), put `AISSTREAM_API_KEY=<key>` in it, then run `npm run record --workspace worker -- --minutes 10 --out src/fixtures/watch-area.ndjson`. `dev:worker` and `record` load `worker/.env` when it exists. With `NODE_ENV=production` (as on Fly.io) and no key, the worker exits instead of replaying a Capture. With `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` set, it saves the registry to Redis every 30 seconds and loads it on start (ADR 0008), under `WARM_START_KEY` (default `strait-watch:registry`); without them the warm start is off.
 
-| Script             | What it does                                                                                                                                 |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run dev`      | Runs the web app locally.                                                                                                                    |
-| `npm run build`    | Builds the web app for production.                                                                                                           |
-| `npm run bake`     | Re-bakes the terrain files; prints each size, fails past 25 MB.                                                                              |
-| `npm run check`    | Types, lint, format check and unit tests in every workspace: the bar.                                                                        |
-| `npm run test:e2e` | Playwright journeys in `web/e2e` on the production build; on Marcin's computer, after a bake (first run: `npx playwright install chromium`). |
+| Script               | What it does                                                                                                                                 |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`        | Runs the web app locally.                                                                                                                    |
+| `npm run dev:worker` | Runs the worker locally, replaying a Capture.                                                                                                |
+| `npm run build`      | Builds the web app for production.                                                                                                           |
+| `npm run bake`       | Re-bakes the terrain files; prints each size, fails past 25 MB.                                                                              |
+| `npm run check`      | Types, lint, format check and unit tests in every workspace: the bar.                                                                        |
+| `npm run test:e2e`   | Playwright journeys in `web/e2e` on the production build; on Marcin's computer, after a bake (first run: `npx playwright install chromium`). |
 
 ## Deploying
 
 Vercel deploys `web` from main to `strait-watch.marcinsieradzki.com`. The Vercel project's root directory is `web`; Vercel installs the workspaces from the repo root and detects Next.js, so it needs no `vercel.json`.
+
+### Deploying the worker
+
+The worker runs on Fly.io as one 256 MB `shared-cpu-1x` Machine in Stockholm (`arn`) that never stops (ADR 0007), at `https://strait-watch-worker.fly.dev`. `worker/fly.toml` holds its settings and `worker/Dockerfile` builds it from the repo root: `npm run build --workspace worker` bundles the worker and `ais` with esbuild into `worker/dist/main.mjs`. The **Deploy worker** GitHub Action (`.github/workflows/deploy-worker.yml`) runs the `ais` and worker tests and then `fly deploy` on every push to main that touches `worker/`, `ais/`, `package-lock.json` or the workflow itself. `worker/src/deploy-config.test.ts` fails if the Machine count, region, auto-stop, health check or path filters drift.
+
+Always deploy with `--ha=false`: by default `fly deploy` starts two Machines, and two workers would hold two of aisstream's three connections and split the audience. The app name lives only in `worker/fly.toml` (`app = "strait-watch-worker"`); if it is taken, change it there and in the URLs below.
+
+One-time setup, from the repo root on Marcin's computer:
+
+1. `fly apps create strait-watch-worker`
+2. `fly secrets set -a strait-watch-worker AISSTREAM_API_KEY=… UPSTASH_REDIS_REST_URL=… UPSTASH_REDIS_REST_TOKEN=…`. The Upstash values are the FSD simulator's database, which the worker shares under its own key (ADR 0008). The aisstream key lives in this Fly secret and in Marcin's gitignored `worker/.env`, never in the repo or the web bundle.
+3. `fly deploy . --config worker/fly.toml --dockerfile worker/Dockerfile --remote-only --ha=false`, then check `curl https://strait-watch-worker.fly.dev/health` shows a small `lastMessageAgeMs` and `vessels` over zero. `fly status -a strait-watch-worker` should list exactly one Machine.
+4. `fly tokens create deploy -a strait-watch-worker`, and add the token as the repository's GitHub Actions secret `FLY_API_TOKEN` (`gh secret set FLY_API_TOKEN`).
+
+CORS: the worker allows `https://strait-watch.marcinsieradzki.com`, Vercel previews of the `mylder` team (`strait-watch-*-mylder.vercel.app`; `VERCEL_SCOPE` in `worker/fly.toml`) and `http://localhost:*` (see `worker/src/origins.ts`). The web app reads the worker's URL from `NEXT_PUBLIC_FEED_URL` (spec #3); set it to `https://strait-watch-worker.fly.dev` in the Vercel project for Production and Preview.
