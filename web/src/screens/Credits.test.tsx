@@ -5,15 +5,19 @@ import { Credits } from './Credits.tsx'
 afterEach(cleanup)
 
 describe('the credit line', () => {
-  it('credits OpenStreetMap and the elevation data, as OSM’s ODbL asks', () => {
+  it('credits the AIS stream, OpenStreetMap (as its ODbL asks) and the elevation data', () => {
     const { container } = render(<Credits />)
     expect(container.textContent).toBe(
-      'Map © OpenStreetMap contributors · Elevation: AWS Terrain Tiles',
+      'AIS: aisstream.io · Map © OpenStreetMap contributors · Elevation: AWS Terrain Tiles',
     )
   })
 
   it('links each source to its terms', () => {
     render(<Credits />)
+    expect(screen.getByRole('link', { name: 'aisstream.io' })).toHaveProperty(
+      'href',
+      'https://aisstream.io/',
+    )
     expect(screen.getByRole('link', { name: 'OpenStreetMap contributors' })).toHaveProperty(
       'href',
       'https://www.openstreetmap.org/copyright',

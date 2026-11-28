@@ -1,0 +1,5 @@
+/* Beside the scene, at Perron's DetailPanel width; on a phone the bottom sheet spans the screen
+   (Perron's Sheet). */
+.card[data-anchor='right'] {
+  inline-size: min(var(--perron-size-detail-width), 100vw);
+}
