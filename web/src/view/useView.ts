@@ -12,7 +12,7 @@ export function useView() {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      // A popup closing on Esc (the Strait picker's list) has had the key already.
+      // A popup closing on Esc (the phone's Strait Select) has had the key already.
       if (event.key === 'Escape' && !event.defaultPrevented) dispatch({ type: 'escape' })
     }
     window.addEventListener('keydown', onKeyDown)

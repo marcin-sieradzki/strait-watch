@@ -25,9 +25,9 @@ export function CloseUpPanel({
       render={<section aria-label="Close-up" />}
     >
       <div className={styles.bar}>
-        <h1 className={styles.name}>
+        <h2 className={styles.name}>
           <Text variant="heading-md">{name}</Text>
-        </h1>
+        </h2>
         <Button variant="outline" size="small" onClick={onBack}>
           Back to the Overview
         </Button>

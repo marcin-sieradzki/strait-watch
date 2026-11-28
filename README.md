@@ -22,7 +22,8 @@ A live 3D view of ship traffic in Danish waters. A flat, dark map of the Danish 
 - Search by name or MMSI picks a Vessel as if it were clicked. No type filters or lists in v1.
 - The worker exposes `/health` with the age of its last aisstream message. The web app shows a Perron notice, "Live feed delayed", when the stream is quiet for more than 60 seconds or SSE drops, and reconnects on its own.
 - Work is done when `npm run check` passes (types, lint, unit tests). Vercel deploys `web` from main, and a GitHub Action runs `fly deploy` for the worker when `worker/` or `ais/` change on main. Playwright runs on Marcin's computer.
-- A credit line is always visible: "AIS: aisstream.io · Map © OpenStreetMap contributors · Elevation: AWS Terrain Tiles" (OSM's ODbL requires it).
+- A credit line is always visible: "AIS: aisstream.io · Map © OpenStreetMap contributors" (OSM's ODbL requires it).
+- A top bar holds the Strait buttons (Overview, Øresund, Storebælt, Lillebælt, Skagen; Perron's SegmentedControl, the current one pressed) and the search; on a phone the Strait buttons are Perron's Select. The whole app takes Perron's dark theme (spec #24).
 - Phones are supported in v1: the same flat map, and the Vessel card as a bottom sheet.
 
 ## Repo layout and scripts

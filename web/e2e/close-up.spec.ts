@@ -29,16 +29,20 @@ test('enters Øresund from its marker and flies back to the Overview with Back',
   await expect(page.getByRole('button', { name: 'Fly into Øresund' })).toBeVisible()
 })
 
-test('with reduced motion, enters Øresund from the picker and leaves it with Esc', async ({
+test('with reduced motion, enters Øresund from its top-bar button and leaves it with Esc', async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
-  await page.getByRole('combobox', { name: 'Fly into a Strait' }).click()
-  await page.getByRole('option', { name: 'Øresund' }).click()
+  const straits = page.getByRole('group', { name: 'Straits' })
+  await straits.getByRole('button', { name: 'Øresund' }).click()
   // A reduced-motion flight is a 0.6 s fade.
   await expect(view(page)).toHaveAttribute('data-view', 'closeUp', { timeout: 3_000 })
   await expect(page.getByRole('heading', { name: 'Øresund' })).toBeVisible()
+  await expect(straits.getByRole('button', { name: 'Øresund' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
 
   await page.keyboard.press('Escape')
   await expect(view(page)).toHaveAttribute('data-view', 'overview', { timeout: 3_000 })

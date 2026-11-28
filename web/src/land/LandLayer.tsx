@@ -8,9 +8,11 @@ import { glowMaterial, landMaterial } from '../scene/land-material.ts'
 import { sceneBox } from '../scene/space.ts'
 import { coastGlow, landPositions } from './land.ts'
 
-/** Drawn after the sea and before everything standing on it. */
+/** The sea, then the land, drawn before everything standing on them. */
 export const SEA_ORDER = -3
 const LAND_ORDER = -2
+/** The glow is see-through: first of those, under the Vessels' shadows (-1) and picked ring (-2). */
+const GLOW_ORDER = -3
 
 /**
  * One Land Shape file as a flat mesh on the sea, with a glow `glowWidth` metres wide along its
@@ -69,7 +71,12 @@ export function LandLayer({
         renderOrder={LAND_ORDER}
         frustumCulled={false}
       />
-      <mesh geometry={parts.ribbons} material={parts.glowMaterial} frustumCulled={false} />
+      <mesh
+        geometry={parts.ribbons}
+        material={parts.glowMaterial}
+        renderOrder={GLOW_ORDER}
+        frustumCulled={false}
+      />
     </>
   )
 }

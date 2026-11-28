@@ -1,5 +1,6 @@
 'use client'
 
+import { Surface, Text } from '@mylder/perron'
 import type { StraitId } from '@strait-watch/ais'
 import dynamic from 'next/dynamic'
 import { useCallback, useRef } from 'react'
@@ -21,7 +22,7 @@ import { CloseUpPanel } from './CloseUpPanel.tsx'
 import { FeedNotice } from './FeedNotice.tsx'
 import styles from './OverviewStage.module.css'
 import { StraitMarkers } from './StraitMarkers.tsx'
-import { StraitPicker } from './StraitPicker.tsx'
+import { StraitButtons } from './StraitButtons.tsx'
 
 const VEIL_STYLE = { background: SEA }
 
@@ -30,10 +31,11 @@ const VEIL_STYLE = { background: SEA }
 const Scene = dynamic(() => import('../scene/Scene.tsx').then((m) => m.Scene), { ssr: false })
 
 /**
- * The scene with the Overview's flat land (the sea alone until it has loaded, or if it can't), the Vessels streamed from the worker and the Feed Notice when they may not be current, the Strait markers and picker, and the Close-up panel with its Back button. `data-view` names the view
+ * The scene with the Overview's flat land (the sea alone until it has loaded, or if it can't),
+ * the Vessels streamed from the worker and the Feed Notice when they may not be current, the Strait markers, the top bar with the Strait buttons and search, and the Close-up panel with its Back button. `data-view` names the view
  * state and `data-picked` the picked Vessel's MMSI, for the journeys in `e2e/`.
  *
- * Clicking a Vessel and choosing a search result (VesselSearch, under the Strait picker) both go
+ * Clicking a Vessel and choosing a search result (VesselSearch, in the top bar) both go
  * through `pickVessel` (usePickVessel), the one pick path; the picked Vessel's Card shows until it is closed, by its button or Esc. On a
  * phone the Card is a bottom sheet.
  */
@@ -82,8 +84,18 @@ export function OverviewStage() {
       {view.kind === 'overview' ? <StraitMarkers markersRef={markers} onPick={pick} /> : null}
       <FeedNotice className={styles.notice} notice={notice} />
       <div className={styles.controls}>
-        <StraitPicker className={styles.picker} strait={entering} onPick={pick} />
-        <VesselSearch className={styles.picker} store={feed.store} onPick={pickVessel} />
+        <Surface variant="glass" className={styles.topBar} render={<header />}>
+          <h1 className={styles.title}>
+            <Text variant="heading-sm">Strait Watch</Text>
+          </h1>
+          <StraitButtons
+            className={styles.straits}
+            view={view}
+            phone={phone}
+            onViewEvent={dispatch}
+          />
+          <VesselSearch className={styles.search} store={feed.store} onPick={pickVessel} />
+        </Surface>
         {entering ? (
           <CloseUpPanel
             strait={entering}

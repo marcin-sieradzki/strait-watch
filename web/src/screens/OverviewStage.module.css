@@ -32,11 +32,35 @@
   pointer-events: auto;
 }
 
-.picker {
-  inline-size: min(16rem, 100%);
+.controls > .topBar {
+  justify-self: stretch;
 }
 
-/* The Feed Notice sits at the bottom, above the credits and clear of the picker and Close-up panel.
+/* The top bar: the app's name, the Strait buttons and search on one glass panel, wrapping onto
+   more rows where the screen is narrow. */
+.topBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--perron-space-200) var(--perron-space-300);
+  padding: var(--perron-space-200) var(--perron-space-300);
+}
+
+.title {
+  margin: 0;
+  color: var(--perron-color-text-primary);
+  white-space: nowrap;
+}
+
+.straits {
+  margin-inline-start: auto;
+}
+
+.search {
+  inline-size: min(18rem, 100%);
+}
+
+/* The Feed Notice sits at the bottom, above the credits and clear of the top bar and Close-up panel.
    The 3rem (and the phone's 4.5rem) clear the credit line: Perron has no token for that height. */
 .notice {
   position: absolute;

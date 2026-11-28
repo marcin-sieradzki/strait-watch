@@ -7,13 +7,15 @@ import type { InstancedMesh } from 'three'
 import type { VesselStore } from '../feed/vessel-store.ts'
 import { createDrawnVessels } from './drawn-vessels.ts'
 import { OVERVIEW_MIN_PIXELS, createVesselMeshes } from './vessel-meshes.ts'
+import { createShadowMesh } from './shadow-mesh.ts'
 import { createWakeMesh } from './wake-mesh.ts'
 
 /**
  * Every Vessel in the store as a glyph, one instanced mesh per Vessel Class (vessel-meshes.ts).
  * The meshes are written each frame from the store through refs and never through React state
  * (ADR 0003), so a Vessel that moves re-renders nothing. Each frame places them at their drawn
- * poses on server time (drawn-vessels.ts, motion.ts), with wakes (wake-mesh.ts).
+ * poses on server time (drawn-vessels.ts, motion.ts), with wakes (wake-mesh.ts) and shadows on the
+ * water (shadow-mesh.ts).
  */
 export function VesselLayer({
   store,
@@ -40,6 +42,8 @@ export function VesselLayer({
   }, [meshes, meshesRef])
   const wakes = useMemo(() => createWakeMesh(), [])
   useEffect(() => () => wakes.dispose(), [wakes])
+  const shadows = useMemo(() => createShadowMesh(), [])
+  useEffect(() => () => shadows.dispose(), [shadows])
   // It re-reads the store only when an event has changed it.
   const drawn = useMemo(() => createDrawnVessels(), [])
 
@@ -49,6 +53,7 @@ export function VesselLayer({
     const view = { camera, viewportHeight: size.height, minPixels, picked }
     meshes.draw(vessels, view)
     wakes.draw(vessels, view)
+    shadows.draw(vessels, view)
   })
 
   return (
@@ -56,6 +61,7 @@ export function VesselLayer({
       {meshes.meshes.map((mesh) => (
         <primitive key={mesh.uuid} object={mesh} />
       ))}
+      <primitive object={shadows.mesh} />
       <primitive object={wakes.mesh} />
     </>
   )

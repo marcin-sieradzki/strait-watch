@@ -15,6 +15,8 @@ test('on a phone, shows the Overview and enters Øresund with a tap', async ({ p
   await page.getByRole('button', { name: 'Fly into Øresund' }).tap()
   await expect(view).toHaveAttribute('data-view', 'closeUp', FLIGHT)
   await expect(page.getByRole('heading', { name: 'Øresund' })).toBeVisible()
+  // On a phone the Strait buttons are a Select, showing the Strait the camera is in.
+  await expect(page.getByRole('combobox', { name: 'Strait' })).toContainText('Øresund')
   await expect(page.getByRole('progressbar', { name: 'Loading the Øresund close-up' })).toBeHidden(
     LOAD,
   )
