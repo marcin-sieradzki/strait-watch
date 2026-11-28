@@ -155,14 +155,34 @@ function latLonBoxOf(extent: UtmBox): LatLonBox {
   }
 }
 
+/**
+ * The longest a ring's edge may be, in degrees, before it is broken up to be projected. A straight
+ * edge in lon/lat is curved in UTM: osmdata splits its land polygons along whole parallels and
+ * meridians, and one piece's long straight edge along a parallel would otherwise project to a
+ * chord about 100 m off its neighbour's, leaving a seam of sea between them.
+ */
+const MAX_EDGE_DEGREES = 0.001
+
+/** Projects a closed ring of lon/lat pairs to UTM, breaking up long edges so they follow the curve. */
 function projectRing(ring: Float64Array): Float64Array {
-  const out = new Float64Array(ring.length)
-  for (let k = 0; k < ring.length; k += 2) {
-    const { x, y } = toUtm(ring[k + 1]!, ring[k]!)
-    out[k] = x
-    out[k + 1] = y
+  const n = ring.length / 2
+  const out: number[] = []
+  for (let k = 0; k < n; k++) {
+    const lon = ring[k * 2]!
+    const lat = ring[k * 2 + 1]!
+    const nextLon = ring[((k + 1) % n) * 2]!
+    const nextLat = ring[((k + 1) % n) * 2 + 1]!
+    const steps = Math.max(
+      1,
+      Math.ceil(Math.max(Math.abs(nextLon - lon), Math.abs(nextLat - lat)) / MAX_EDGE_DEGREES),
+    )
+    for (let s = 0; s < steps; s++) {
+      const f = s / steps
+      const { x, y } = toUtm(lat + f * (nextLat - lat), lon + f * (nextLon - lon))
+      out.push(x, y)
+    }
   }
-  return out
+  return Float64Array.from(out)
 }
 
 /** gzip at its best, with the header's OS byte fixed so every platform writes the same bytes. */

@@ -1,4 +1,4 @@
-import { decodeTerrain, fromUtm, type UtmBox } from '@strait-watch/ais'
+import { decodeTerrain, fromUtm, toUtm, type UtmBox } from '@strait-watch/ais'
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -141,5 +141,87 @@ describe('the bake', () => {
       }),
     ).rejects.toThrow(/limit/)
     expect(() => readdirSync(outDir)).toThrow('ENOENT')
+  })
+})
+
+// A Close-up in miniature on 56°N, where osmdata splits its land polygons: the land is two pieces
+// meeting along the parallel, the south piece's edge one long degree-wide line and the north
+// piece's broken at every quarter degree, as osmdata's pieces are. Projected, a parallel curves
+// about 100 m away from a straight chord of it. The DEM tiles meet inside the square too.
+describe('a Close-up across a split in the land polygons and a DEM tile edge', () => {
+  const ZOOM = 13
+  // A zoom-13 tile edge: the square straddles it.
+  const TILE_EDGE_LON = (4380 / 2 ** ZOOM) * 360 - 180
+  const centre = toUtm(56, TILE_EDGE_LON)
+  const SPACING = 21
+  const extent: UtmBox = {
+    minX: Math.round(centre.x) - 1_000,
+    minY: Math.round(centre.y) - 1_000,
+    maxX: Math.round(centre.x) + 1_000,
+    maxY: Math.round(centre.y) + 1_000,
+  }
+  const height = (lon: number) => 10 + (lon - 12) * 100
+  let splitRoot: string
+
+  beforeAll(() => {
+    splitRoot = mkdtempSync(join(tmpdir(), 'bake-split-'))
+    writeDemTiles(
+      join(splitRoot, 'cache'),
+      ZOOM,
+      { south: 55.9, west: 12.3, north: 56.1, east: 12.7 },
+      (_lat, lon) => height(lon),
+    )
+    writeLandPolygons(join(splitRoot, 'cache'), [
+      [
+        [12, 55],
+        [13, 55],
+        [13, 56],
+        [12, 56],
+      ],
+      [
+        [12, 56],
+        [12.25, 56],
+        [12.5, 56],
+        [12.75, 56],
+        [13, 56],
+        [13, 57],
+        [12, 57],
+      ],
+    ])
+  })
+
+  afterAll(() => rmSync(splitRoot, { recursive: true, force: true }))
+
+  it('puts a bead on every grid node of all-land ground, with no seam where the pieces meet', async () => {
+    const outDir = join(splitRoot, 'out')
+    await bake({
+      files: [
+        {
+          name: 'closeup-split',
+          extent,
+          spacing: SPACING,
+          demZoom: ZOOM,
+          exaggeration: 8,
+          maxExtra: 4,
+        },
+      ],
+      cacheDir: join(splitRoot, 'cache'),
+      outDir,
+      download: noNetwork,
+      log: () => {},
+    })
+    const { header, positions } = await decodeTerrain(
+      readFileSync(join(outDir, 'closeup-split.bin')),
+    )
+    const nodes = Math.floor(2_000 / SPACING) ** 2
+    expect(header.count).toBe(nodes)
+    // Heights carry on across the DEM tile edge.
+    for (let i = 0; i < header.count; i++) {
+      const { lon } = fromUtm(
+        positions[i * 3]! + header.origin.x,
+        positions[i * 3 + 1]! + header.origin.y,
+      )
+      expect(positions[i * 3 + 2]!).toBeCloseTo(height(lon), 0)
+    }
   })
 })
