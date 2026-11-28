@@ -43,7 +43,6 @@ const STRAIT: Strait = {
   name: 'Øresund',
   centre: { x: 700_000, y: 6_200_000 },
   extent: { minX: 699_000, minY: 6_199_000, maxX: 701_000, maxY: 6_201_000 },
-  closeUpDistance: 6_000,
 }
 const COAST_LON = fromUtm(700_000, 6_200_000).lon
 

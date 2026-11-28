@@ -1,7 +1,7 @@
-import { WATCH_AREA, toScene, type Strait, type UtmBox } from '@strait-watch/ais'
+import { WATCH_AREA, toScene, type UtmBox } from '@strait-watch/ais'
 import { MathUtils, TOUCH, Vector3 } from 'three'
 import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
-import { leaveDistance } from '../view/view.ts'
+import { LEAVE_ZOOM } from '../view/view.ts'
 import { overviewCamera } from './overview-camera.ts'
 
 /** The closest the camera comes to what it looks at: a few kilometres, coastline scale. */
@@ -30,11 +30,12 @@ export function limitOrbit(controls: OrbitControls, aspect: number): void {
 }
 
 /**
- * Sets a Close-up's orbit limits: closer in than the Overview, and out a little past the distance
- * at which zooming out leaves the Close-up (`leaveDistance`), so that zooming out can leave it.
+ * Sets a Close-up's orbit limits, for a Close-up framed from `framed` metres (`closeUpPose`):
+ * closer in than the Overview, and out a little past where zooming out leaves the Close-up
+ * (`LEAVE_ZOOM`), so that zooming out can leave it.
  */
-export function limitCloseUpOrbit(controls: OrbitControls, strait: Strait): void {
-  limit(controls, CLOSE_UP_MIN_DISTANCE, leaveDistance(strait.id) * CLOSE_UP_MAX_DISTANCE_FACTOR)
+export function limitCloseUpOrbit(controls: OrbitControls, framed: number): void {
+  limit(controls, CLOSE_UP_MIN_DISTANCE, framed * LEAVE_ZOOM * CLOSE_UP_MAX_DISTANCE_FACTOR)
 }
 
 function limit(controls: OrbitControls, minDistance: number, maxDistance: number) {

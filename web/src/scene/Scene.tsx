@@ -7,7 +7,7 @@ import { Color, Fog, Vector3 } from 'three'
 import type { PerspectiveCamera } from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import type { Terrain } from '../terrain/terrain.ts'
-import { leaveDistance, type ViewEvent, type ViewState } from '../view/view.ts'
+import { LEAVE_ZOOM, type ViewEvent, type ViewState } from '../view/view.ts'
 import { CloseUpCrossfade } from './bead-material.ts'
 import {
   closeUpPose,
@@ -174,6 +174,15 @@ function CameraRig({
   const flightWanted = useRef(false)
   const zoomReported = useRef(false)
   const latest = useRef({ view, onViewEvent, reducedMotion })
+  const framing = useRef<{ strait: StraitId; viewAspect: number; distance: number } | null>(null)
+  /** How far the camera stands when it frames this Strait's Close-up, worked out once per view size. */
+  const framed = (strait: StraitId, viewAspect: number) => {
+    const last = framing.current
+    if (last?.strait === strait && last.viewAspect === viewAspect) return last.distance
+    const { distance } = closeUpPose(straitById(strait), viewAspect)
+    framing.current = { strait, viewAspect, distance }
+    return distance
+  }
 
   useEffect(() => {
     const controls = new OrbitControls(camera, element)
@@ -208,7 +217,8 @@ function CameraRig({
         controls.target.set(...overview.target)
       }
       aspect.current = viewAspect
-      if (now.view.kind === 'closeUp') limitCloseUpOrbit(controls, straitById(now.view.strait))
+      if (now.view.kind === 'closeUp')
+        limitCloseUpOrbit(controls, framed(now.view.strait, viewAspect))
       else limitOrbit(controls, viewAspect)
     }
 
@@ -235,7 +245,7 @@ function CameraRig({
         flight.current = null
         controls.enabled = true
         if (now.view.kind === 'flyingToStrait')
-          limitCloseUpOrbit(controls, straitById(now.view.strait))
+          limitCloseUpOrbit(controls, framed(now.view.strait, viewAspect))
         else limitOrbit(controls, viewAspect)
         controls.update()
         now.onViewEvent({ type: 'arrive' })
@@ -243,10 +253,12 @@ function CameraRig({
     } else {
       const strait = now.view.kind === 'closeUp' ? straitById(now.view.strait) : null
       stepOrbit(controls, strait?.extent)
-      const distance = lens.position.distanceTo(controls.target)
-      if (strait && !zoomReported.current && distance > leaveDistance(strait.id)) {
-        zoomReported.current = true
-        now.onViewEvent({ type: 'zoom', distance })
+      if (strait && !zoomReported.current) {
+        const outBy = lens.position.distanceTo(controls.target) / framed(strait.id, viewAspect)
+        if (outBy > LEAVE_ZOOM) {
+          zoomReported.current = true
+          now.onViewEvent({ type: 'zoom', outBy })
+        }
       }
     }
 

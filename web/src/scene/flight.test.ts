@@ -1,6 +1,8 @@
 import { STRAITS, toScene } from '@strait-watch/ais'
-import { Vector3 } from 'three'
+import { PerspectiveCamera, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
+import { FOV } from './frame.ts'
+import { seaLevelPoint } from './space.ts'
 import { closeUpPose, flightAt, planFlight, poseOf, positionOf, type CameraPose } from './flight.ts'
 
 const oresund = STRAITS.find((s) => s.id === 'oresund')!
@@ -35,16 +37,50 @@ describe('a camera pose', () => {
 })
 
 describe('the Close-up camera', () => {
-  it('looks at the Strait’s centre on the sea from its close-shot distance', () => {
+  /** A camera standing in a Close-up's pose, on a viewport of this aspect. */
+  function cameraAt(pose: CameraPose, aspect: number): PerspectiveCamera {
+    const camera = new PerspectiveCamera(FOV, aspect, 1, 1e9)
+    camera.position.copy(positionOf(pose))
+    camera.lookAt(pose.target)
+    camera.updateMatrixWorld()
+    return camera
+  }
+
+  it('looks at the Strait’s centre on the sea', () => {
     const pose = closeUpPose(oresund, 16 / 9)
     const centre = toScene(oresund.centre.x, oresund.centre.y)
     expect(pose.target.toArray()).toEqual([centre.x, 0, -centre.y])
-    expect(pose.distance).toBe(6_000)
   })
 
-  it('stands further off on a phone held upright, so both shores fit', () => {
-    expect(closeUpPose(oresund, 9 / 19.5).distance).toBeGreaterThan(6_000)
-  })
+  for (const strait of STRAITS) {
+    for (const [label, aspect] of [
+      ['a laptop', 16 / 9],
+      ['a phone held upright', 9 / 19.5],
+    ] as const) {
+      it(`frames all of ${strait.name}’s Close-up, both shores, on ${label}`, () => {
+        const camera = cameraAt(closeUpPose(strait, aspect), aspect)
+        const { minX, minY, maxX, maxY } = strait.extent
+        const ndc = [
+          [minX, minY],
+          [maxX, minY],
+          [minX, maxY],
+          [maxX, maxY],
+        ].map(([x, y]) => {
+          const at = toScene(x!, y!)
+          return seaLevelPoint(at.x, at.y).project(camera)
+        })
+        for (const point of ndc) {
+          expect(Math.abs(point.x)).toBeLessThanOrEqual(1)
+          expect(Math.abs(point.y)).toBeLessThanOrEqual(1)
+          expect(point.z).toBeLessThan(1)
+        }
+        // Filling the view, not a speck in it: the Close-up spans most of one screen axis.
+        const spanX = Math.max(...ndc.map((p) => p.x)) - Math.min(...ndc.map((p) => p.x))
+        const spanY = Math.max(...ndc.map((p) => p.y)) - Math.min(...ndc.map((p) => p.y))
+        expect(Math.max(spanX, spanY)).toBeGreaterThan(1.8)
+      })
+    }
+  }
 })
 
 describe('a flight', () => {

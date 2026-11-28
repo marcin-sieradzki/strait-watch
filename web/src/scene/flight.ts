@@ -6,6 +6,7 @@
  */
 import { toScene, type Strait } from '@strait-watch/ais'
 import { MathUtils, Vector3 } from 'three'
+import { framingDistance } from './frame.ts'
 import { overviewCamera } from './overview-camera.ts'
 import { seaLevelPoint } from './space.ts'
 
@@ -29,8 +30,8 @@ export type Flight = {
 
 /** The prototype's close shot: low over the water, looking across. */
 const CLOSE_UP_POLAR = 1.12
-/** On a phone held upright the close shot stands further off (the prototype's). */
-const PORTRAIT_CLOSE_UP_FACTOR = 1.6
+/** How much of the screen a Close-up's extent may fill on its tighter axis. */
+const CLOSE_UP_FILL = 0.98
 /** The prototype's flight: 2.6 s, plus a second for every 200 km travelled, up to 1.4 s more. */
 const BASE_SECONDS = 2.6
 const EXTRA_SECONDS = 1.4
@@ -66,12 +67,16 @@ export function overviewPose(aspect: number): CameraPose {
   return poseOf(new Vector3(...view.position), new Vector3(...view.target))
 }
 
-/** A Strait's Close-up pose: its centre on the sea, from its close-shot distance, looking north. */
+/**
+ * A Strait's Close-up pose for a viewport of this aspect: low over its centre on the sea, looking
+ * north, from the closest spot that has its whole extent on screen, so the strait and both its
+ * shores fill the view.
+ */
 export function closeUpPose(strait: Strait, aspect: number): CameraPose {
   const centre = toScene(strait.centre.x, strait.centre.y)
   return {
     target: seaLevelPoint(centre.x, centre.y),
-    distance: strait.closeUpDistance * (aspect < 1 ? PORTRAIT_CLOSE_UP_FACTOR : 1),
+    distance: framingDistance(strait.extent, aspect, CLOSE_UP_POLAR, CLOSE_UP_FILL),
     polar: CLOSE_UP_POLAR,
     azimuth: 0,
   }

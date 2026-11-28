@@ -3,7 +3,7 @@ import { PerspectiveCamera } from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { describe, expect, it } from 'vitest'
 import { overviewCamera, placeCamera } from './overview-camera.ts'
-import { leaveDistance } from '../view/view.ts'
+import { LEAVE_ZOOM } from '../view/view.ts'
 import { closeUpPose, positionOf } from './flight.ts'
 import { limitCloseUpOrbit, limitOrbit, stepOrbit } from './orbit.ts'
 
@@ -84,9 +84,9 @@ describe('the Close-up orbit', () => {
     camera.position.copy(positionOf(pose))
     const controls = new OrbitControls(camera)
     controls.target.copy(pose.target)
-    limitCloseUpOrbit(controls, strait)
+    limitCloseUpOrbit(controls, pose.distance)
     stepOrbit(controls, strait.extent)
-    return { camera, controls }
+    return { camera, controls, framed: pose.distance }
   }
 
   it('lets the camera come closer than the Overview allows', () => {
@@ -96,12 +96,14 @@ describe('the Close-up orbit', () => {
     expect(camera.position.distanceTo(controls.target)).toBeLessThan(4_000)
   })
 
-  it('lets the camera pull out past the distance that leaves the Close-up', () => {
-    const { camera, controls } = closeUpOrbit()
+  it('lets the camera pull out past the distance that leaves the Close-up, and no further', () => {
+    const { camera, controls, framed } = closeUpOrbit()
     const away = camera.position.clone().sub(controls.target).normalize()
-    camera.position.copy(controls.target).addScaledVector(away, 10 * leaveDistance(strait.id))
+    camera.position.copy(controls.target).addScaledVector(away, 10 * LEAVE_ZOOM * framed)
     stepOrbit(controls, strait.extent)
-    expect(camera.position.distanceTo(controls.target)).toBeGreaterThan(leaveDistance(strait.id))
+    const distance = camera.position.distanceTo(controls.target)
+    expect(distance).toBeGreaterThan(LEAVE_ZOOM * framed)
+    expect(distance).toBeLessThan(2 * LEAVE_ZOOM * framed)
   })
 
   it('keeps what the camera looks at inside the Strait', () => {

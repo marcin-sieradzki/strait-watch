@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   INITIAL_VIEW,
-  leaveDistance,
+  LEAVE_ZOOM,
   nextView,
   viewedStrait,
   type ViewEvent,
@@ -40,18 +40,16 @@ describe('the view', () => {
   })
 
   it('flies back when the camera zooms out of a Close-up past the threshold, not before', () => {
-    const threshold = leaveDistance('oresund')
-    expect(run(inOresund, { type: 'zoom', distance: threshold * 0.9 })).toBe(inOresund)
-    expect(run(inOresund, { type: 'zoom', distance: threshold * 1.01 })).toEqual({
+    expect(run(inOresund, { type: 'zoom', outBy: LEAVE_ZOOM * 0.9 })).toBe(inOresund)
+    expect(run(inOresund, { type: 'zoom', outBy: LEAVE_ZOOM * 1.01 })).toEqual({
       kind: 'flyingBack',
       from: 'oresund',
     })
   })
 
-  it('leaves a Close-up only once the camera is well outside the Strait’s close shot', () => {
-    // Øresund's close shot stands 6 km off; its Close-up is 20 km across.
-    expect(leaveDistance('oresund')).toBeGreaterThan(20_000)
-    expect(leaveDistance('oresund')).toBeLessThan(60_000)
+  it('leaves a Close-up only once the camera is well out past its framing', () => {
+    expect(LEAVE_ZOOM).toBeGreaterThan(1.2)
+    expect(LEAVE_ZOOM).toBeLessThan(3)
   })
 
   it('flies straight on to another Strait picked in a Close-up, and ignores the same one', () => {
@@ -66,7 +64,7 @@ describe('the view', () => {
     for (const event of [
       { type: 'back' },
       { type: 'escape' },
-      { type: 'zoom', distance: 1e9 },
+      { type: 'zoom', outBy: 1e9 },
       { type: 'arrive' },
     ] as const) {
       expect(run(INITIAL_VIEW, event)).toBe(INITIAL_VIEW)
@@ -94,11 +92,11 @@ describe('the view', () => {
     })
 
     it('ignores zooming, picking the Strait it is already flying to, and Back on the way back', () => {
-      expect(run(flyingIn, { type: 'zoom', distance: 1e9 })).toBe(flyingIn)
+      expect(run(flyingIn, { type: 'zoom', outBy: 1e9 })).toBe(flyingIn)
       expect(run(flyingIn, { type: 'pickStrait', strait: 'oresund' })).toBe(flyingIn)
       expect(run(flyingBack, { type: 'back' })).toBe(flyingBack)
       expect(run(flyingBack, { type: 'escape' })).toBe(flyingBack)
-      expect(run(flyingBack, { type: 'zoom', distance: 1e9 })).toBe(flyingBack)
+      expect(run(flyingBack, { type: 'zoom', outBy: 1e9 })).toBe(flyingBack)
     })
   })
 })

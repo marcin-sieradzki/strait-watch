@@ -4,7 +4,7 @@
  * and `zoom` when the visitor pulls out of a Close-up; the UI reports picks, Back and Esc. Spec 03
  * drives it too, with `pickStrait` when a Vessel in a Strait is picked.
  */
-import { straitById, type StraitId } from '@strait-watch/ais'
+import type { StraitId } from '@strait-watch/ais'
 
 export type ViewState =
   | { kind: 'overview' }
@@ -21,19 +21,16 @@ export type ViewEvent =
   | { type: 'back' }
   /** The Esc key. */
   | { type: 'escape' }
-  /** The camera now stands `distance` metres from what it looks at. */
-  | { type: 'zoom'; distance: number }
+  /** The camera now stands `outBy` times as far from what it looks at as the Close-up framed it. */
+  | { type: 'zoom'; outBy: number }
 
 export const INITIAL_VIEW: ViewState = { kind: 'overview' }
 
-/** How far the Close-up's camera may pull back, as a share of the Close-up's width, before it leaves. */
-const LEAVE_FACTOR = 1.5
-
-/** The camera distance, in metres, past which zooming out of a Strait's Close-up flies back. */
-export function leaveDistance(strait: StraitId): number {
-  const { extent } = straitById(strait)
-  return LEAVE_FACTOR * Math.max(extent.maxX - extent.minX, extent.maxY - extent.minY)
-}
+/**
+ * How many times further out than its framing the Close-up's camera may pull before zooming out
+ * flies back to the Overview.
+ */
+export const LEAVE_ZOOM = 1.5
 
 /**
  * The view an event leads to. An event that changes nothing returns the same state object, so a
@@ -57,7 +54,7 @@ export function nextView(state: ViewState, event: ViewEvent): ViewState {
         ? { kind: 'flyingBack', from: state.strait }
         : state
     case 'zoom':
-      return state.kind === 'closeUp' && event.distance > leaveDistance(state.strait)
+      return state.kind === 'closeUp' && event.outBy > LEAVE_ZOOM
         ? { kind: 'flyingBack', from: state.strait }
         : state
   }
