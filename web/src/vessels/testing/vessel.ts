@@ -1,4 +1,5 @@
 import { SCENE_ORIGIN, type Vessel } from '@strait-watch/ais'
+import type { DrawnVessel } from '../drawn-vessels.ts'
 
 /** A Vessel at the scene origin with nothing reported but `fields`, for tests. */
 export function testVessel(mmsi: number, fields: Partial<Vessel> = {}): Vessel {
@@ -24,4 +25,9 @@ export function testVessel(mmsi: number, fields: Partial<Vessel> = {}): Vessel {
     draught: null,
     ...fields,
   }
+}
+
+/** `testVessel` as the Vessel Layer draws it, at `opacity`. */
+export function drawnVessel(mmsi: number, fields: Partial<Vessel> = {}, opacity = 1): DrawnVessel {
+  return { ...testVessel(mmsi, fields), opacity }
 }

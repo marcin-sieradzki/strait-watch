@@ -89,7 +89,8 @@ export function drawnAt(meshes: readonly InstancedMesh[], mmsi: Mmsi, out: Vecto
     if (index === -1 || index >= mesh.count) continue
     mesh.getMatrixAt(index, matrix)
     matrix.decompose(out, rotation, scale)
-    return scale.x
+    // z runs bow to stern; x may be widened for an Overview glyph (glyphScale).
+    return scale.z
   }
   return null
 }

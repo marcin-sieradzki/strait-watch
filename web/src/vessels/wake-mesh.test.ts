@@ -1,17 +1,11 @@
 import { SCENE_ORIGIN } from '@strait-watch/ais'
-import { Matrix4, PerspectiveCamera, Vector3 } from 'three'
+import { Matrix4, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
 import { INSTANCE_OPACITY } from './instance-opacity.ts'
 import { wakeLength } from './wake.ts'
 import { createWakeMesh } from './wake-mesh.ts'
 import { testVessel } from './testing/vessel.ts'
-
-const near = () => {
-  const camera = new PerspectiveCamera(28, 1, 1, 1e7)
-  camera.position.set(0, 1_000, 0)
-  camera.updateMatrixWorld()
-  return { camera, viewportHeight: 800, minPixels: 0 }
-}
+import { testView } from './testing/view.ts'
 
 describe('Wake mesh', () => {
   it('trails a moving Vessel’s wake aft from its stern, as long as its speed says', () => {
@@ -21,7 +15,7 @@ describe('Wake mesh', () => {
       ...testVessel(1, { x: SCENE_ORIGIN.x + 2_000, heading: 90, sog: 20, length: 100 }),
       opacity: 1,
     }
-    wakes.draw([ferry], near())
+    wakes.draw([ferry], testView())
     expect(wakes.mesh.count).toBe(1)
     const matrix = new Matrix4()
     wakes.mesh.getMatrixAt(0, matrix)
@@ -42,7 +36,7 @@ describe('Wake mesh', () => {
         { ...testVessel(2, { sog: 12, heading: 90, stale: true }), opacity: 0.35 },
         { ...testVessel(3, { sog: 12, heading: 90 }), opacity: 0.5 },
       ],
-      near(),
+      testView(),
     )
     expect(wakes.mesh.count).toBe(1)
     expect(wakes.mesh.geometry.getAttribute(INSTANCE_OPACITY).getX(0)).toBeCloseTo(0.5)

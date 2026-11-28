@@ -1,4 +1,3 @@
-import { toScene } from '@strait-watch/ais'
 import {
   BufferAttribute,
   BufferGeometry,
@@ -7,20 +6,20 @@ import {
   InstancedMesh,
   Matrix4,
   MeshBasicMaterial,
-  PerspectiveCamera,
   Quaternion,
   Vector3,
 } from 'three'
 import type { DrawnVessel } from './drawn-vessels.ts'
-import { glyphLength, glyphYaw } from './glyph-pose.ts'
+import { VESSEL_CAPACITY, placeGlyph, type VesselView } from './glyph-placement.ts'
+import { glyphYaw } from './glyph-pose.ts'
 import { withInstanceOpacity } from './instance-opacity.ts'
-import type { VesselView } from './vessel-meshes.ts'
 import { wakeLength } from './wake.ts'
 
 /** The foam colour of a wake, on the dark sea. */
 export const WAKE_COLOUR = '#cfe6ee'
 
-const CAPACITY = 4_096
+/** Metres the strip floats over the sea plane, with the polygon offset, against z-fighting. */
+const WAKE_LIFT = 0.5
 
 /** A wake's half-width at the stern and at its far end, in glyph lengths. */
 const STERN_HALF_WIDTH = 0.06
@@ -43,8 +42,12 @@ export function createWakeMesh(): WakeMesh {
     vertexColors: true,
     side: DoubleSide,
     depthWrite: false,
+    // The strip lies on the sea plane (y = 0): pull it toward the camera so it never z-fights.
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
   })
-  const mesh = new InstancedMesh(wakeGeometry(), material, CAPACITY)
+  const mesh = new InstancedMesh(wakeGeometry(), material, VESSEL_CAPACITY)
   mesh.instanceMatrix.setUsage(DynamicDrawUsage)
   mesh.frustumCulled = false
   mesh.count = 0
@@ -54,6 +57,7 @@ export function createWakeMesh(): WakeMesh {
   const aft = new Matrix4()
   const position = new Vector3()
   const rotation = new Quaternion()
+  const glyph = new Vector3()
   const scale = new Vector3()
   const up = new Vector3(0, 1, 0)
   const sternOffset = new Vector3()
@@ -62,26 +66,19 @@ export function createWakeMesh(): WakeMesh {
 
   return {
     mesh,
-    draw(vessels, { camera, viewportHeight, minPixels }) {
-      const fov = camera instanceof PerspectiveCamera ? camera.fov : 28
+    draw(vessels, view) {
       let count = 0
       for (const vessel of vessels) {
-        if (count === CAPACITY) break
+        if (count === VESSEL_CAPACITY) break
         const yaw = glyphYaw(vessel)
         const wake = wakeLength(vessel.sog)
         if (vessel.stale || yaw === null || wake === 0 || vessel.opacity === 0) continue
-        const at = toScene(vessel.x, vessel.y)
-        position.set(at.x, 0, -at.y)
-        const length = glyphLength(vessel, {
-          fov,
-          viewportHeight,
-          distance: camera.position.distanceTo(position),
-          minPixels,
-        })
+        placeGlyph(vessel, view, position, glyph)
         rotation.setFromAxisAngle(up, yaw)
-        scale.set(length, 1, length * wake)
+        // As wide as the glyph, `wake` glyph lengths long.
+        scale.set(glyph.x, 1, glyph.z * wake)
         // From the glyph's centre half a length aft (+z) to the stern, then the strip from there.
-        aft.compose(sternOffset.set(0, 0, length / 2), unturned, scale)
+        aft.compose(sternOffset.set(0, WAKE_LIFT, glyph.z / 2), unturned, scale)
         matrix.compose(position, rotation, unscaled).multiply(aft)
         mesh.setMatrixAt(count, matrix)
         opacity.setX(count, vessel.opacity)

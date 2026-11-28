@@ -27,7 +27,9 @@ export const GLYPH_COLOUR: Record<VesselClass, string> = {
   other: '#5b6670',
 }
 
-const BEAM = 0.16
+/** The glyph's beam, as a share of its one-metre length. */
+export const GLYPH_BEAM = 0.16
+const BEAM = GLYPH_BEAM
 const FREEBOARD = 0.04
 
 export function glyphGeometry(vesselClass: VesselClass): BufferGeometry {

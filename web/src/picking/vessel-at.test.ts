@@ -1,7 +1,7 @@
 import { SCENE_ORIGIN } from '@strait-watch/ais'
 import { PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
-import { testVessel } from '../vessels/testing/vessel.ts'
+import { drawnVessel } from '../vessels/testing/vessel.ts'
 import { createVesselMeshes } from '../vessels/vessel-meshes.ts'
 import { drawnAt, vesselAt, vesselNear } from './vessel-at.ts'
 
@@ -30,9 +30,9 @@ describe('the Vessel under the pointer', () => {
     const meshes = createVesselMeshes()
     meshes.draw(
       [
-        testVessel(219_000_001, { vesselClass: 'cargo', length: 200 }),
+        drawnVessel(219_000_001, { vesselClass: 'cargo', length: 200 }),
         // 600 m east: about a third of the way to the screen's right edge from 2 km up.
-        testVessel(219_000_002, { vesselClass: 'tanker', length: 200, x: SCENE_ORIGIN.x + 600 }),
+        drawnVessel(219_000_002, { vesselClass: 'tanker', length: 200, x: SCENE_ORIGIN.x + 600 }),
       ],
       view,
     )
@@ -45,9 +45,9 @@ describe('the Vessel under the pointer', () => {
 
   it('finds a Vessel where it is drawn now, after it has moved', () => {
     const meshes = createVesselMeshes()
-    meshes.draw([testVessel(219_000_003, { length: 200 })], view)
+    meshes.draw([drawnVessel(219_000_003, { length: 200 })], view)
     expect(vesselAt(meshes.meshes, rayAt(lens, 0, 0))).toBe(219_000_003)
-    meshes.draw([testVessel(219_000_003, { length: 200, x: SCENE_ORIGIN.x + 600 })], view)
+    meshes.draw([drawnVessel(219_000_003, { length: 200, x: SCENE_ORIGIN.x + 600 })], view)
     const east = new Vector3(600, 0, 0).project(lens)
     expect(vesselAt(meshes.meshes, rayAt(lens, east.x, east.y))).toBe(219_000_003)
     expect(vesselAt(meshes.meshes, rayAt(lens, 0, 0))).toBeNull()
@@ -56,7 +56,7 @@ describe('the Vessel under the pointer', () => {
 
   it('skips a Vessel it isn’t to accept, such as one fading out after removal', () => {
     const meshes = createVesselMeshes()
-    meshes.draw([testVessel(219_000_007, { length: 200 })], view)
+    meshes.draw([drawnVessel(219_000_007, { length: 200 })], view)
     expect(vesselAt(meshes.meshes, rayAt(lens, 0, 0), (mmsi) => mmsi !== 219_000_007)).toBeNull()
     meshes.dispose()
   })
@@ -65,8 +65,8 @@ describe('the Vessel under the pointer', () => {
     const meshes = createVesselMeshes()
     meshes.draw(
       [
-        testVessel(219_000_004, { vesselClass: 'cargo', length: 150 }),
-        testVessel(219_000_005, {
+        drawnVessel(219_000_004, { vesselClass: 'cargo', length: 150 }),
+        drawnVessel(219_000_005, {
           vesselClass: 'passenger',
           length: 90,
           x: SCENE_ORIGIN.x + 600,
@@ -96,8 +96,8 @@ describe('the Vessel near a tap', () => {
     const meshes = createVesselMeshes()
     meshes.draw(
       [
-        testVessel(219_000_011, { length: 4 }),
-        testVessel(219_000_012, { length: 4, x: SCENE_ORIGIN.x + 100 }),
+        drawnVessel(219_000_011, { length: 4 }),
+        drawnVessel(219_000_012, { length: 4, x: SCENE_ORIGIN.x + 100 }),
       ],
       view,
     )
@@ -143,7 +143,7 @@ describe('the Vessel near a tap', () => {
     level.lookAt(new Vector3(0, 10, -1_000))
     level.updateMatrixWorld()
     // Straight behind a camera looking north, which projects near the screen's centre too.
-    meshes.draw([testVessel(219_000_013, { length: 4, y: SCENE_ORIGIN.y - 1_000 })], {
+    meshes.draw([drawnVessel(219_000_013, { length: 4, y: SCENE_ORIGIN.y - 1_000 })], {
       ...view,
       camera: level,
     })

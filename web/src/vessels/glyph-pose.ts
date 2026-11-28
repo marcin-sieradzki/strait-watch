@@ -28,15 +28,41 @@ export type GlyphLens = {
   minPixels: number
 }
 
+/** Metres a CSS pixel spans at the glyph's distance. */
+function metresPerPixel({ fov, viewportHeight, distance }: GlyphLens): number {
+  return (2 * distance * Math.tan((fov * Math.PI) / 360)) / viewportHeight
+}
+
 /**
  * The length (metres, bow to stern) to draw a Vessel's glyph at: its true length (or its Vessel
  * Class's default) but never shorter on screen than `minPixels`, so traffic shows from far out.
  */
 export function glyphLength(
   vessel: Pick<Vessel, 'length' | 'vesselClass'>,
-  { fov, viewportHeight, distance, minPixels }: GlyphLens,
+  lens: GlyphLens,
 ): number {
   const trueLength = vessel.length ?? DEFAULT_LENGTH[vessel.vesselClass]
-  const metresPerPixel = (2 * distance * Math.tan((fov * Math.PI) / 360)) / viewportHeight
-  return Math.max(trueLength, minPixels * metresPerPixel)
+  return Math.max(trueLength, lens.minPixels * metresPerPixel(lens))
+}
+
+/** A glyph enlarged to `minPixels` is at least this share of that wide on screen (4 px of 14),
+ * so its Vessel Class's shape and colour read and not a sliver. */
+export const MIN_WIDTH_SHARE = 4 / 14
+
+/**
+ * How to scale a one-metre glyph whose beam is `beam` of its length: `z` (bow to stern) is
+ * `glyphLength`; `x` (across) as much but widened so the beam is never narrower on screen than
+ * `MIN_WIDTH_SHARE` of `minPixels`; and `y` (up) stays at the true length, so an enlarged glyph
+ * spreads over the sea and never stands up into a tall stroke from a tilted camera.
+ */
+export function glyphScale(
+  vessel: Pick<Vessel, 'length' | 'vesselClass'>,
+  lens: GlyphLens,
+  beam: number,
+): { x: number; y: number; z: number } {
+  const trueLength = vessel.length ?? DEFAULT_LENGTH[vessel.vesselClass]
+  const pixel = metresPerPixel(lens)
+  const length = Math.max(trueLength, lens.minPixels * pixel)
+  const width = Math.max(length, (MIN_WIDTH_SHARE * lens.minPixels * pixel) / beam)
+  return { x: width, y: trueLength, z: length }
 }

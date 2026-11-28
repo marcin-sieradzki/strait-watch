@@ -1,15 +1,15 @@
-import { toScene, type Mmsi, type Vessel, type VesselClass } from '@strait-watch/ais'
+import type { Mmsi, VesselClass } from '@strait-watch/ais'
 import {
   DynamicDrawUsage,
   InstancedMesh,
   Matrix4,
   MeshBasicMaterial,
-  PerspectiveCamera,
   Quaternion,
   Vector3,
-  type Camera,
 } from 'three'
-import { glyphLength, glyphYaw } from './glyph-pose.ts'
+import type { DrawnVessel } from './drawn-vessels.ts'
+import { VESSEL_CAPACITY, placeGlyph, type VesselView } from './glyph-placement.ts'
+import { glyphYaw } from './glyph-pose.ts'
 import { GLYPH_COLOUR, glyphGeometry } from './glyphs.ts'
 import { withInstanceOpacity } from './instance-opacity.ts'
 
@@ -18,37 +18,32 @@ export const VESSEL_CLASSES: readonly VesselClass[] = ['cargo', 'tanker', 'passe
 /** The shortest a glyph may look in the Overview, CSS px bow to stern. */
 export const OVERVIEW_MIN_PIXELS = 14
 
-/** Instances each class's mesh holds; the whole Watch Area has under a thousand Vessels. */
-const CAPACITY = 4_096
-
 /** What each mesh's `userData` carries: the MMSI drawn at each instance index, for picking. */
 export type VesselMeshData = { vesselClass: VesselClass; mmsis: Mmsi[] }
-
-/** How a frame sees the Vessels. */
-export type VesselView = {
-  camera: Camera
-  /** The canvas height, CSS px. */
-  viewportHeight: number
-  /** The shortest a glyph may look on screen, CSS px. */
-  minPixels: number
-}
 
 /**
  * The four instanced meshes, one per Vessel Class, and the per-frame write of every Vessel into
  * them: each glyph on the sea at its position, turned by heading (or course), drawn at its length
- * but never shorter on screen than the view's `minPixels`.
+ * but never shorter on screen than the view's `minPixels` (nor too narrow, nor taller than true:
+ * see `glyphScale`).
  */
 export type VesselMeshes = {
   meshes: readonly InstancedMesh[]
-  /** Each Vessel at its `opacity` (drawn-vessels.ts), solid when it has none. */
-  draw(vessels: readonly (Vessel & { opacity?: number })[], view: VesselView): void
+  /** Each Vessel at its drawn `opacity` (drawn-vessels.ts). */
+  draw(vessels: readonly DrawnVessel[], view: VesselView): void
   dispose(): void
 }
 
 export function createVesselMeshes(): VesselMeshes {
   const layers = VESSEL_CLASSES.map((vesselClass) => {
-    const material = new MeshBasicMaterial({ color: GLYPH_COLOUR[vesselClass], vertexColors: true })
-    const mesh = new InstancedMesh(glyphGeometry(vesselClass), material, CAPACITY)
+    // Transparent only for the per-instance fades (instance-opacity.ts); solid glyphs still write
+    // depth, so they hide one another and the wakes behind them in any draw order.
+    const material = new MeshBasicMaterial({
+      color: GLYPH_COLOUR[vesselClass],
+      vertexColors: true,
+      depthWrite: true,
+    })
+    const mesh = new InstancedMesh(glyphGeometry(vesselClass), material, VESSEL_CAPACITY)
     mesh.instanceMatrix.setUsage(DynamicDrawUsage)
     // Instances spread over the whole Watch Area; the glyph's own bounds would cull them.
     mesh.frustumCulled = false
@@ -58,8 +53,8 @@ export function createVesselMeshes(): VesselMeshes {
     const opacity = withInstanceOpacity(mesh, material)
     return { mesh, data, material, opacity }
   })
-  const byClass = new Map<VesselClass, (Vessel & { opacity?: number })[]>()
-  let grouped: readonly Vessel[] | null = null
+  const byClass = new Map<VesselClass, DrawnVessel[]>()
+  let grouped: readonly DrawnVessel[] | null = null
 
   const matrix = new Matrix4()
   const position = new Vector3()
@@ -69,7 +64,7 @@ export function createVesselMeshes(): VesselMeshes {
 
   return {
     meshes: layers.map(({ mesh }) => mesh),
-    draw(vessels, { camera, viewportHeight, minPixels }) {
+    draw(vessels, view) {
       // Regroup by class only when handed a new list, not every frame.
       if (vessels !== grouped) {
         grouped = vessels
@@ -80,26 +75,17 @@ export function createVesselMeshes(): VesselMeshes {
           else byClass.set(vessel.vesselClass, [vessel])
         }
       }
-      const fov = camera instanceof PerspectiveCamera ? camera.fov : 28
       for (const { mesh, data, opacity } of layers) {
         const group = byClass.get(data.vesselClass) ?? []
-        const count = Math.min(group.length, CAPACITY)
+        const count = Math.min(group.length, VESSEL_CAPACITY)
         data.mmsis.length = count
         for (let i = 0; i < count; i++) {
           const vessel = group[i]!
-          const at = toScene(vessel.x, vessel.y)
-          position.set(at.x, 0, -at.y)
-          const length = glyphLength(vessel, {
-            fov,
-            viewportHeight,
-            distance: camera.position.distanceTo(position),
-            minPixels,
-          })
+          placeGlyph(vessel, view, position, scale)
           rotation.setFromAxisAngle(up, glyphYaw(vessel) ?? 0)
-          scale.setScalar(length)
           mesh.setMatrixAt(i, matrix.compose(position, rotation, scale))
           data.mmsis[i] = vessel.mmsi
-          opacity.setX(i, vessel.opacity ?? 1)
+          opacity.setX(i, vessel.opacity)
         }
         mesh.count = count
         mesh.instanceMatrix.needsUpdate = true
