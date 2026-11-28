@@ -57,6 +57,10 @@ describe('worker/fly.toml', () => {
     expect(concurrency.hard_limit).toBeGreaterThan(500)
   })
 
+  it('runs in production, so a missing aisstream key stops the worker instead of replaying a Capture', () => {
+    expect(fly.env.NODE_ENV).toBe('production')
+  })
+
   it("allows only the Mylder team's Vercel previews", () => {
     expect(fly.env.VERCEL_SCOPE).toBe('mylder')
     expect(fly.env.ALLOWED_ORIGINS).toBeUndefined()
