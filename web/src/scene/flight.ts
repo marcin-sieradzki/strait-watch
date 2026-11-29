@@ -65,9 +65,10 @@ export function positionOf(pose: CameraPose, out = new Vector3()): Vector3 {
   )
 }
 
-/** The Overview's pose for a viewport of this aspect (width / height). */
-export function overviewPose(aspect: number): CameraPose {
-  const view = overviewCamera(aspect)
+/** The Overview's pose for a viewport of this aspect (width / height), framed left of a panel
+ * covering the right `covered` share of its width (overviewCamera). */
+export function overviewPose(aspect: number, covered = 0): CameraPose {
+  const view = overviewCamera(aspect, covered)
   return poseOf(new Vector3(...view.position), new Vector3(...view.target))
 }
 

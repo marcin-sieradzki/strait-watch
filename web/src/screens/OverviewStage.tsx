@@ -51,6 +51,7 @@ export function OverviewStage() {
   const phone = usePhoneViewport()
   const veil = useRef<HTMLDivElement | null>(null)
   const card = useRef<HTMLDivElement | null>(null)
+  const table = useRef<HTMLDivElement | null>(null)
   // The table's sort, fold and scroll, kept while a Vessel's Card takes its place.
   const tableMemory = useRef<VesselTableMemory>(freshTableMemory())
   const markers = useRef(new Map<StraitId, HTMLElement>())
@@ -87,6 +88,7 @@ export function OverviewStage() {
         onPickVessel={pickVessel}
         onHoverVessel={hover}
         coverRef={phone ? null : card}
+        overviewCoverRef={phone ? null : table}
       />
       <VesselHoverName store={feed.store} reporterRef={hoverName} />
       <div ref={veil} className={styles.veil} aria-hidden />
@@ -117,6 +119,7 @@ export function OverviewStage() {
         ) : null}
         {picked === null && !phone ? (
           <VesselTable
+            ref={table}
             store={feed.store}
             strait={entering}
             onPick={pickVessel}

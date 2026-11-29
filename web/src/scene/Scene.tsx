@@ -89,6 +89,9 @@ export type SceneProps = {
   /** The Vessel Card beside the scene (null when it is a bottom sheet): the follow keeps the
    * picked Vessel centred in the part of the canvas it leaves uncovered. */
   coverRef?: RefObject<HTMLElement | null> | null
+  /** The Vessel table beside the scene (null where there is none): the Overview is framed in the
+   * part of the canvas it leaves uncovered, so nothing on the map sits under it. */
+  overviewCoverRef?: RefObject<HTMLElement | null> | null
 }
 
 /**
@@ -110,6 +113,7 @@ export function Scene({
   onPickVessel,
   onHoverVessel,
   coverRef = null,
+  overviewCoverRef = null,
 }: SceneProps) {
   const meshes = useRef<readonly InstancedMesh[] | null>(null)
   // Removed Vessels stay drawn while they fade out; only those the store still holds can be picked.
@@ -129,6 +133,7 @@ export function Scene({
         closeUpFade={closeUpFade}
         meshesRef={meshes}
         coverRef={coverRef}
+        overviewCoverRef={overviewCoverRef}
       />
       <StraitMarkers markersRef={markersRef} />
       <PlaceLabelPlacer labelsRef={placesRef} />
@@ -211,7 +216,8 @@ function CloseUpLand({
 }
 
 /**
- * Starts the camera on the Overview and lets the visitor orbit, pan and zoom within the limits of
+ * Starts the camera on the Overview, framed in the canvas the Vessel table leaves uncovered (and
+ * flies back to that framing), and lets the visitor orbit, pan and zoom within the limits of
  * the view (orbit.ts). When the view starts a flight it flies the camera (flight.ts) with orbiting
  * off, and reports `arrive` on landing; in a Close-up it reports `zoom` once the camera has pulled
  * out past the distance that leaves it. Outside a flight it softly follows the picked Vessel's
@@ -226,6 +232,7 @@ function CameraRig({
   closeUpFade,
   meshesRef,
   coverRef,
+  overviewCoverRef,
 }: {
   view: ViewState
   onViewEvent: (event: ViewEvent) => void
@@ -234,6 +241,7 @@ function CameraRig({
   closeUpFade: CloseUpFade
   meshesRef: RefObject<readonly InstancedMesh[] | null>
   coverRef: RefObject<HTMLElement | null> | null
+  overviewCoverRef: RefObject<HTMLElement | null> | null
 }) {
   const followed = useMemo(
     () => ({ at: new Vector3(), aim: new Vector3(), shift: new Vector3() }),
@@ -282,10 +290,13 @@ function CameraRig({
     const lens = controls.object as PerspectiveCamera
     const now = latest.current
     const viewAspect = size.width / size.height
+    /** The share of the canvas's width the Vessel table hides, which the Overview frames around. */
+    const tableCovers = () =>
+      coveredRight(element, overviewCoverRef?.current ?? null) / Math.max(size.width, 1)
     // Frame the Overview once the canvas has a size; after that a resize only moves the limits.
     if (aspect.current !== viewAspect) {
       if (aspect.current === 0) {
-        const overview = overviewCamera(viewAspect)
+        const overview = overviewCamera(viewAspect, tableCovers())
         placeCamera(lens, overview)
         controls.target.set(...overview.target)
       }
@@ -300,7 +311,7 @@ function CameraRig({
       const goal =
         now.view.kind === 'flyingToStrait'
           ? closeUpPose(straitById(now.view.strait), viewAspect)
-          : overviewPose(viewAspect)
+          : overviewPose(viewAspect, tableCovers())
       const from = poseOf(lens.position, controls.target)
       flight.current = { plan: planFlight(from, goal, now.reducedMotion), elapsed: 0 }
       controls.enabled = false

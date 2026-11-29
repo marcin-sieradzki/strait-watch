@@ -1,6 +1,6 @@
 import { WATCH_AREA, boxCentre } from '@strait-watch/ais'
 import { PerspectiveCamera } from 'three'
-import { FOV, framingDistance, standSouthOf } from './frame.ts'
+import { FOV, framingDistance, shiftForCover, standSouthOf } from './frame.ts'
 import { scenePoint } from './space.ts'
 
 export type CameraView = {
@@ -18,11 +18,15 @@ const FILL = 0.94
 
 /**
  * Where the Overview camera stands for a viewport of this aspect (width / height): the closest
- * spot at that pitch from which the whole Watch Area is on screen.
+ * spot at that pitch from which the whole Watch Area is on screen. With `covered`, the share of the
+ * width that a panel over the screen's right side hides (the Vessel table), the Watch Area is
+ * framed in the part left free, so nothing on it sits under the panel.
  */
-export function overviewCamera(aspect: number): CameraView {
-  const target = scenePoint(boxCentre(WATCH_AREA.utm))
-  const distance = framingDistance(WATCH_AREA.utm, aspect, TILT, FILL)
+export function overviewCamera(aspect: number, covered = 0): CameraView {
+  const centre = scenePoint(boxCentre(WATCH_AREA.utm))
+  const distance = framingDistance(WATCH_AREA.utm, aspect, TILT, FILL, covered)
+  const target = centre.clone()
+  target.x += shiftForCover(distance, aspect, covered)
   const camera = new PerspectiveCamera(FOV, aspect)
   standSouthOf(camera, target, distance, TILT)
   return {

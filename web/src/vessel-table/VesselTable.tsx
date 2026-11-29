@@ -21,6 +21,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type Ref,
   type RefObject,
 } from 'react'
 import { CLASS_NAME, reportAge } from '../card/vessel-facts.ts'
@@ -102,8 +103,11 @@ export function VesselTable({
   strait,
   onPick,
   memory: given,
+  ref,
 }: {
   className?: string
+  /** The table's panel, which the Overview frames the map beside. */
+  ref?: Ref<HTMLDivElement>
   store: VesselStore
   /** The Strait of the Close-up being shown, or null in the Overview. */
   strait: StraitId | null
@@ -156,6 +160,7 @@ export function VesselTable({
 
   return (
     <Collapsible
+      ref={ref}
       defaultOpen={memory.current.open}
       onOpenChange={(open) => {
         memory.current.open = open

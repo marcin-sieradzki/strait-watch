@@ -8,9 +8,17 @@ export const FOV = 28
 /**
  * The closest distance from which a camera looking at `box`'s centre on the sea, `polar` radians
  * off straight down from the south (north up the screen), has the whole box on screen, its
- * corners within `fill` of each screen edge (1 is the edge itself).
+ * corners within `fill` of each screen edge (1 is the edge itself). With `covered`, the share of
+ * the screen's width that something over its right side hides, the camera is also moved east
+ * (`shiftForCover`) and the box fits in the part left free, centred there.
  */
-export function framingDistance(box: UtmBox, aspect: number, polar: number, fill: number): number {
+export function framingDistance(
+  box: UtmBox,
+  aspect: number,
+  polar: number,
+  fill: number,
+  covered = 0,
+): number {
   const { minX, minY, maxX, maxY } = box
   const target = scenePoint(boxCentre(box))
   const corners = [
@@ -23,9 +31,15 @@ export function framingDistance(box: UtmBox, aspect: number, polar: number, fill
   const projected = new Vector3()
   const fits = (distance: number) => {
     standSouthOf(camera, target, distance, polar)
+    camera.position.x += shiftForCover(distance, aspect, covered)
+    camera.updateMatrixWorld()
     return corners.every((corner) => {
       projected.copy(corner).project(camera)
-      return Math.abs(projected.x) <= fill && Math.abs(projected.y) <= fill && projected.z < 1
+      return (
+        Math.abs(projected.x + covered) <= fill * (1 - covered) &&
+        Math.abs(projected.y) <= fill &&
+        projected.z < 1
+      )
     })
   }
   // The box fits from far enough away; halve the gap to the closest distance that fits.
@@ -53,4 +67,13 @@ export function standSouthOf(
   )
   camera.lookAt(target)
   camera.updateMatrixWorld()
+}
+
+/**
+ * How far east (scene x, metres) a camera `distance` from what it looks at, north up the screen,
+ * moves with what it looks at so that point shows centred in the part of the screen left of a
+ * cover hiding the right `covered` share of its width.
+ */
+export function shiftForCover(distance: number, aspect: number, covered: number): number {
+  return covered * distance * Math.tan(((FOV / 2) * Math.PI) / 180) * aspect
 }
