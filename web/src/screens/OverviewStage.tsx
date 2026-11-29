@@ -4,6 +4,7 @@ import type { StraitId } from '@strait-watch/ais'
 import dynamic from 'next/dynamic'
 import { useCallback, useRef } from 'react'
 import { VesselCard } from '../card/VesselCard.tsx'
+import { VesselTable } from '../vessel-table/VesselTable.tsx'
 import { useFeed, useFeedNotice } from '../feed/useFeed.ts'
 import { usePickVessel } from '../picking/usePickVessel.ts'
 import { VesselHoverName, type HoverReporter } from '../picking/VesselHoverName.tsx'
@@ -37,7 +38,8 @@ const Scene = dynamic(() => import('../scene/Scene.tsx').then((m) => m.Scene), {
  *
  * Clicking a Vessel and choosing a search result (VesselSearch, in the top bar) both go
  * through `pickVessel` (usePickVessel), the one pick path; the picked Vessel's Card shows until it is closed, by its button or Esc. On a
- * phone the Card is a bottom sheet.
+ * phone the Card is a bottom sheet. Beside the scene, until a Vessel is picked, the Vessel table
+ * lists every Vessel (in a Close-up, that Strait's) and picks one the same way; a phone has no room for it.
  */
 export function OverviewStage() {
   const land = useLand(OVERVIEW_LAND_URL)
@@ -109,6 +111,9 @@ export function OverviewStage() {
             failed={closeUp.failed}
             onBack={() => dispatch({ type: 'back' })}
           />
+        ) : null}
+        {picked === null && !phone ? (
+          <VesselTable store={feed.store} strait={entering} onPick={pickVessel} />
         ) : null}
         {picked === null ? null : (
           <VesselCard
