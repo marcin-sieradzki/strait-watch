@@ -2,9 +2,8 @@ import { expect, test, type Page } from '@playwright/test'
 
 // Fed by the local worker replaying the Capture (playwright.config.ts).
 const FLIGHT = { timeout: 15_000 }
-/** Each wheel tick of 200 px takes the camera about 12% closer. The Overview is framed beside the
- * Vessel table, about 1.7 times further out than across the whole window, so 13 ticks bring
- * Øresund about as close as 8 did then. */
+/** The Overview is framed beside the Vessel table, about 1.7 times further out than across the
+ * whole window, so it takes 13 wheel ticks to bring Øresund about as close as 8 did then. */
 const ZOOM_TICKS = 13
 
 function view(page: Page) {
@@ -64,8 +63,20 @@ test('clicks a Vessel in Øresund, flies into the Close-up with its Card, and Es
   await page.goto('/')
   await expect(view(page)).toHaveAttribute('data-view', 'overview')
   // In the Overview a Strait's extent is only a few px across, mostly under its marker: zoom in
-  // so its Vessels show around the marker.
-  await page.mouse.move(640, 360)
+  // so its Vessels show around the marker. Zooming closes in on the middle of the map beside the
+  // Vessel table and spreads the rest outwards, which would carry Øresund (east of that middle)
+  // under the table: first drag it there, as a visitor would, with the right button (pan).
+  const marker = await page.getByRole('button', { name: 'Fly into Øresund' }).boundingBox()
+  const table = await page.getByRole('button', { name: /^Vessels/ }).boundingBox()
+  expect(marker && table).toBeTruthy()
+  const from = { x: marker!.x + marker!.width / 2, y: marker!.y + marker!.height + 12 }
+  const to = { x: table!.x / 2, y: from.y }
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down({ button: 'right' })
+  await page.mouse.move(to.x, to.y, { steps: 10 })
+  await page.mouse.up({ button: 'right' })
+  await page.waitForTimeout(500)
+  await page.mouse.move(to.x, to.y)
   for (let i = 0; i < ZOOM_TICKS; i++) {
     await page.mouse.wheel(0, -200)
     await page.waitForTimeout(50)
