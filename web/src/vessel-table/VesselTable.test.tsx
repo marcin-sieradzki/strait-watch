@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createVesselStore } from '../feed/vessel-store.ts'
 import { testVessel } from '../vessels/testing/vessel.ts'
+import { freshTableMemory, type VesselTableMemory } from './table-memory.ts'
 import { VesselTable } from './VesselTable.tsx'
 
 const T0 = Date.UTC(2026, 10, 29, 12, 0, 0)
@@ -60,12 +61,14 @@ const silent = testVessel(219_000_003, {
 function renderTable(
   vessels = [ferry, tanker, silent],
   strait: 'oresund' | 'skagen' | null = null,
+  memory?: { current: VesselTableMemory },
 ) {
   const store = createVesselStore()
   store.applySnapshot({ serverTime: T0, vessels }, T0)
   const onPick = vi.fn<(mmsi: number) => void>()
-  render(<VesselTable store={store} strait={strait} onPick={onPick} />)
-  return { store, onPick, table: screen.getByRole('table') }
+  const view = render(<VesselTable store={store} strait={strait} onPick={onPick} memory={memory} />)
+  // Folded, the list (and its table) is not in the page.
+  return { store, onPick, view, table: screen.queryByRole('table')! }
 }
 
 /** The body rows' cells, as text. */
@@ -161,6 +164,39 @@ describe('the Vessel table', () => {
     await user.click(within(table).getByRole('cell', { name: 'Tanker' }))
     expect(onPick).toHaveBeenLastCalledWith(tanker.mmsi)
     expect(onPick).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps its sort and fold while a Card takes its place, and comes back as it was', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    const memory = { current: freshTableMemory() }
+    const first = renderTable(undefined, null, memory)
+    await user.click(within(first.table).getByRole('button', { name: 'Speed' }))
+    await user.click(screen.getByRole('button', { name: /^Vessels/ }))
+    expect(screen.getByRole('button', { name: /^Vessels/ }).getAttribute('aria-expanded')).toBe(
+      'false',
+    )
+    first.view.unmount()
+
+    renderTable(undefined, null, memory)
+    const trigger = screen.getByRole('button', { name: /^Vessels/ })
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    await user.click(trigger)
+    const table = screen.getByRole('table')
+    expect(cells(table).map(([name]) => name)).toEqual(['HAMLET', 'ALFA', 'MMSI 219000003'])
+    expect(
+      within(table).getByRole('button', { name: 'Speed' }).closest('th')?.getAttribute('aria-sort'),
+    ).toBe('descending')
+  })
+
+  it('remembers how far it was scrolled in the same list', () => {
+    const many = Array.from({ length: 500 }, (_, i) =>
+      testVessel(219_100_000 + i, { name: `SHIP ${String(i).padStart(3, '0')}` }),
+    )
+    const memory = { current: { ...freshTableMemory(), scrollTop: 36 * 200, strait: null } }
+    const { table } = renderTable(many, null, memory)
+    const names = cells(table).map(([name]) => name)
+    expect(names).toContain('SHIP 200')
+    expect(names).not.toContain('SHIP 000')
   })
 
   it('says so when no Vessel is reporting', () => {

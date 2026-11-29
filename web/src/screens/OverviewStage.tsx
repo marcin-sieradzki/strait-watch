@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic'
 import { useCallback, useRef } from 'react'
 import { VesselCard } from '../card/VesselCard.tsx'
 import { VesselTable } from '../vessel-table/VesselTable.tsx'
+import { freshTableMemory, type VesselTableMemory } from '../vessel-table/table-memory.ts'
 import { useFeed, useFeedNotice } from '../feed/useFeed.ts'
 import { usePickVessel } from '../picking/usePickVessel.ts'
 import { VesselHoverName, type HoverReporter } from '../picking/VesselHoverName.tsx'
@@ -50,6 +51,8 @@ export function OverviewStage() {
   const phone = usePhoneViewport()
   const veil = useRef<HTMLDivElement | null>(null)
   const card = useRef<HTMLDivElement | null>(null)
+  // The table's sort, fold and scroll, kept while a Vessel's Card takes its place.
+  const tableMemory = useRef<VesselTableMemory>(freshTableMemory())
   const markers = useRef(new Map<StraitId, HTMLElement>())
   const places = useRef(new Map<string, HTMLElement>())
   const feed = useFeed()
@@ -113,7 +116,12 @@ export function OverviewStage() {
           />
         ) : null}
         {picked === null && !phone ? (
-          <VesselTable store={feed.store} strait={entering} onPick={pickVessel} />
+          <VesselTable
+            store={feed.store}
+            strait={entering}
+            onPick={pickVessel}
+            memory={tableMemory}
+          />
         ) : null}
         {picked === null ? null : (
           <VesselCard

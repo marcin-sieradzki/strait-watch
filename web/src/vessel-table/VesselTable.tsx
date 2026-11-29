@@ -14,9 +14,18 @@ import {
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { Button } from '@ui-sdk/react/button'
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/react/collapsible'
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type RefObject,
+} from 'react'
 import { CLASS_NAME, reportAge } from '../card/vessel-facts.ts'
 import type { VesselStore } from '../feed/vessel-store.ts'
+import { freshTableMemory, type VesselTableMemory } from './table-memory.ts'
 import { vesselRows, type VesselRow } from './vessel-rows.ts'
 import styles from './VesselTable.module.css'
 
@@ -92,18 +101,26 @@ export function VesselTable({
   store,
   strait,
   onPick,
+  memory: given,
 }: {
   className?: string
   store: VesselStore
   /** The Strait of the Close-up being shown, or null in the Overview. */
   strait: StraitId | null
   onPick: (mmsi: Mmsi) => void
+  /** Kept by the parent, so the sort, fold and scroll outlive the table while a Card is open. */
+  memory?: RefObject<VesselTableMemory>
 }) {
+  const own = useRef<VesselTableMemory>(freshTableMemory())
+  const memory = given ?? own
   const version = useSyncExternalStore(store.subscribe, store.version, store.version)
   // `version` changes with every applied event: the rows are rebuilt then, and only then.
   // oxlint-disable-next-line react-hooks/exhaustive-deps
   const data = useMemo(() => vesselRows(store.vessels(), strait), [store, strait, version])
-  const [sorting, setSorting] = useState<SortingState>([{ id: 'name', desc: false }])
+  const [sorting, setSorting] = useState<SortingState>(() => memory.current.sorting)
+  useEffect(() => {
+    memory.current.sorting = sorting
+  }, [memory, sorting])
   const table = useTable({
     features,
     columns: COLUMNS,
@@ -114,22 +131,37 @@ export function VesselTable({
     enableSortingRemoval: false,
   })
   const rows = table.getRowModel().rows
-  const scroller = useRef<HTMLDivElement>(null)
+  // State, not a ref: the list mounts again when it unfolds, and the virtualizer must re-render to see it.
+  const [scroller, setScroller] = useState<HTMLDivElement | null>(null)
   // The virtualizer hands back fresh offsets on every render by design; nothing memoizes them here.
   // oxlint-disable-next-line react/incompatible-library
   const virtualizer = useVirtualizer({
     count: rows.length,
-    getScrollElement: () => scroller.current,
+    getScrollElement: () => scroller,
     estimateSize: () => ROW_HEIGHT,
     getItemKey: (index) => rows[index]!.id,
     overscan: 8,
+    // Back where it was, unless it was another Strait's list.
+    initialOffset: () => (memory.current.strait === strait ? memory.current.scrollTop : 0),
   })
+  // The virtualizer starts at `initialOffset` but leaves the element where it is: put it there too.
+  useLayoutEffect(() => {
+    if (scroller && memory.current.strait === strait) scroller.scrollTop = memory.current.scrollTop
+    // Only when the list mounts, not as it scrolls.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [scroller])
   const now = useNow()
   const serverNow = store.serverNow(now)
   const heading = strait ? `Vessels in ${straitById(strait).name}` : 'Vessels'
 
   return (
-    <Collapsible defaultOpen className={`glass ${styles.panel} ${className ?? ''}`}>
+    <Collapsible
+      defaultOpen={memory.current.open}
+      onOpenChange={(open) => {
+        memory.current.open = open
+      }}
+      className={`glass ${styles.panel} ${className ?? ''}`}
+    >
       <CollapsibleTrigger className={styles.trigger}>
         <span className={styles.heading}>{heading}</span>
         <span className={styles.count}>{format.format(rows.length)}</span>
@@ -138,7 +170,14 @@ export function VesselTable({
         </svg>
       </CollapsibleTrigger>
       <CollapsiblePanel className={styles.body}>
-        <div ref={scroller} className={styles.scroller}>
+        <div
+          ref={setScroller}
+          className={styles.scroller}
+          onScroll={(event) => {
+            memory.current.scrollTop = event.currentTarget.scrollTop
+            memory.current.strait = strait
+          }}
+        >
           <table className={styles.table} aria-label={heading} aria-rowcount={rows.length + 1}>
             <thead className={styles.head}>
               {table.getHeaderGroups().map((group) => (
