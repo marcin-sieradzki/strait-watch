@@ -1,0 +1,233 @@
+/* Beside the scene, under the top bar in the stage's control grid, as tall as the screen allows.
+   32rem fits the five columns: there is no size token near a table's width. The 7rem clears the
+   top bar, as the Vessel Card's does. */
+.panel {
+  --columns: minmax(0, 1fr) 6.5rem 4.5rem 6rem 5.5rem;
+  --row-height: 36px; /* ROW_HEIGHT in VesselTable.tsx: the virtualizer places rows by it. */
+
+  grid-column: 2;
+  grid-row: 2;
+  display: flex;
+  flex-direction: column;
+  inline-size: min(32rem, calc(100vw - 2 * var(--perron-space-200)));
+  max-block-size: calc(100dvh - 7rem);
+  overflow: hidden;
+  font: var(--perron-typography-body-sm);
+  color: var(--perron-color-text-primary);
+}
+
+.trigger {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--perron-space-200);
+  inline-size: 100%;
+  padding: var(--perron-space-200) var(--perron-space-300);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+}
+
+.trigger:hover {
+  background: var(--perron-color-surface-hover);
+}
+
+.trigger:focus-visible {
+  outline: var(--perron-focus-width) solid var(--perron-color-border-focus);
+  outline-offset: calc(-1 * var(--perron-focus-width));
+}
+
+/* The chevron after the count turns as the list folds. */
+.chevron {
+  flex: none;
+  align-self: center;
+  inline-size: 1rem;
+  block-size: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 150ms ease;
+}
+
+.trigger[aria-expanded='false'] .chevron {
+  transform: rotate(-90deg);
+}
+
+.heading {
+  font: var(--perron-typography-heading-sm);
+}
+
+.count {
+  margin-inline-start: auto;
+  font: var(--perron-typography-data-sm);
+  color: var(--perron-color-text-secondary);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+  border-block-start: 1px solid var(--perron-color-border-subtle);
+}
+
+.body[hidden] {
+  display: none;
+}
+
+.scroller {
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* A grid, not a table layout, so the rows the virtualizer places absolutely keep the columns. */
+.table {
+  display: grid;
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+
+.head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  background: var(--perron-color-surface-raised);
+  border-block-end: 1px solid var(--perron-color-border-subtle);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: var(--columns);
+  align-items: center;
+  inline-size: 100%;
+  block-size: var(--row-height);
+}
+
+.tbody {
+  position: relative;
+  display: block;
+}
+
+.tbody .row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  cursor: pointer;
+  border-block-end: 1px solid var(--perron-color-border-subtle);
+}
+
+.tbody .row:hover {
+  background: var(--perron-color-surface-hover);
+}
+
+.th,
+.td {
+  min-inline-size: 0;
+  padding: 0 var(--perron-space-200);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: start;
+}
+
+.th:first-child,
+.td:first-child {
+  padding-inline-start: var(--perron-space-300);
+}
+
+.td[data-column='sog'],
+.td[data-column='lastReportAt'] {
+  font: var(--perron-typography-data-sm);
+  text-align: end;
+}
+
+.th[data-column='sog'],
+.th[data-column='lastReportAt'] {
+  text-align: end;
+}
+
+.td[data-column='vesselClass'],
+.td[data-column='strait'] {
+  color: var(--perron-color-text-secondary);
+}
+
+.th {
+  padding-inline: var(--perron-space-100);
+}
+
+.sort {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--perron-space-050);
+  max-inline-size: 100%;
+  padding: var(--perron-space-100);
+  border: 0;
+  border-radius: var(--perron-radius-sm);
+  background: transparent;
+  font: var(--perron-typography-label-sm);
+  color: var(--perron-color-text-secondary);
+}
+
+.sort:hover {
+  background: var(--perron-color-surface-hover);
+  color: var(--perron-color-text-primary);
+}
+
+.sort[data-sorted] {
+  color: var(--perron-color-text-primary);
+}
+
+.sort svg {
+  flex: none;
+  inline-size: 0.75rem;
+  block-size: 0.75rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.4;
+}
+
+.sort[data-sorted] svg {
+  opacity: 1;
+}
+
+.sort[data-sorted='asc'] svg path {
+  d: path('M7 14l5-5 5 5');
+}
+
+.sort[data-sorted='desc'] svg path {
+  d: path('M7 10l5 5 5-5');
+}
+
+/* The name picks the Vessel: a plain-text button that reads as the row's title. */
+.pick {
+  display: block;
+  max-inline-size: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: var(--perron-typography-label-sm);
+  color: inherit;
+  text-align: start;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pick:hover {
+  text-decoration: underline;
+}
+
+.empty {
+  margin: 0;
+  padding: var(--perron-space-400) var(--perron-space-300);
+  color: var(--perron-color-text-secondary);
+  text-align: center;
+}

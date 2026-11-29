@@ -15,6 +15,8 @@
     "@mylder/perron": "0.10.1",
     "@react-three/fiber": "9.8.2",
     "@strait-watch/ais": "*",
+    "@tanstack/react-table": "^9.3.1",
+    "@tanstack/react-virtual": "^3.14.28",
     "@ui-sdk/core": "^0.1.0-beta.17",
     "@ui-sdk/react": "^0.1.0-beta.17",
     "next": "16.4.6",

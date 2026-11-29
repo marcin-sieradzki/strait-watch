@@ -3,7 +3,8 @@ import type { Eta, Vessel, VesselClass } from '@strait-watch/ais'
 /** What the Vessel Card shows for a field the transponder hasn't sent. */
 export const UNKNOWN = 'Unknown'
 
-const CLASS_NAME: Record<VesselClass, string> = {
+/** Each Vessel Class in words. */
+export const CLASS_NAME: Record<VesselClass, string> = {
   cargo: 'Cargo',
   tanker: 'Tanker',
   passenger: 'Passenger',
