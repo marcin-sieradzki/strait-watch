@@ -42,6 +42,9 @@ export function VesselSearch({
       ref={root}
       className={className}
       label="Find a Vessel"
+      // Heard, not seen: the icon and placeholder say what the box is, and a visible label would
+      // lift the box off the top bar's centre line.
+      hiddenLabel
       placeholder="Name or MMSI"
       items={items}
       filter={null}
