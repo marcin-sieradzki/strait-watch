@@ -9,8 +9,8 @@ export const FOV = 28
  * The closest distance from which a camera looking at `box`'s centre on the sea, `polar` radians
  * off straight down from the south (north up the screen), has the whole box on screen, its
  * corners within `fill` of each screen edge (1 is the edge itself). With `covered`, the share of
- * the screen's width that something over its right side hides, the camera is also moved east
- * (`shiftForCover`) and the box fits in the part left free, centred there.
+ * the screen's width that something over its right side hides, the lens is shifted
+ * (`centreInFree`) and the box fits in the part left free, centred there.
  */
 export function framingDistance(
   box: UtmBox,
@@ -28,11 +28,10 @@ export function framingDistance(
     { x: maxX, y: maxY },
   ].map((corner) => scenePoint(corner))
   const camera = new PerspectiveCamera(FOV, aspect, 1, 1e9)
+  centreInFree(camera, covered)
   const projected = new Vector3()
   const fits = (distance: number) => {
     standSouthOf(camera, target, distance, polar)
-    camera.position.x += shiftForCover(distance, aspect, covered)
-    camera.updateMatrixWorld()
     return corners.every((corner) => {
       projected.copy(corner).project(camera)
       return (
@@ -70,10 +69,11 @@ export function standSouthOf(
 }
 
 /**
- * How far east (scene x, metres) a camera `distance` from what it looks at, north up the screen,
- * moves with what it looks at so that point shows centred in the part of the screen left of a
- * cover hiding the right `covered` share of its width.
+ * Shifts `camera`'s lens so what it looks at shows centred in the part of the screen left of a
+ * cover hiding the right `covered` share of its width (0 clears the shift). The camera itself
+ * doesn't move, so orbiting and zooming still turn about, and close in on, that centre.
  */
-export function shiftForCover(distance: number, aspect: number, covered: number): number {
-  return covered * distance * Math.tan(((FOV / 2) * Math.PI) / 180) * aspect
+export function centreInFree(camera: PerspectiveCamera, covered: number): void {
+  if (covered <= 0) camera.clearViewOffset()
+  else camera.setViewOffset(1, 1, covered / 2, 0, 1, 1)
 }

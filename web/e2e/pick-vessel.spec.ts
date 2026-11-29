@@ -2,7 +2,10 @@ import { expect, test, type Page } from '@playwright/test'
 
 // Fed by the local worker replaying the Capture (playwright.config.ts).
 const FLIGHT = { timeout: 15_000 }
-const ZOOM_TICKS = 8
+/** Each wheel tick of 200 px takes the camera about 12% closer. The Overview is framed beside the
+ * Vessel table, about 1.7 times further out than across the whole window, so 13 ticks bring
+ * Øresund about as close as 8 did then. */
+const ZOOM_TICKS = 13
 
 function view(page: Page) {
   return page.locator('[data-view]')
@@ -85,7 +88,8 @@ test('clicks a Vessel in Øresund, flies into the Close-up with its Card, and Es
         }
         return kind
       },
-      { timeout: 60_000, intervals: [500] },
+      // Inside the test's own 30 s, so a miss reports here rather than as a test timeout.
+      { timeout: 20_000, intervals: [500] },
     )
     .not.toMatch(/overview|no Vessel found/)
 

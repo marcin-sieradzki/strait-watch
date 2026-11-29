@@ -40,6 +40,7 @@ import {
   positionOf,
   type Flight,
 } from './flight.ts'
+import { centreInFree } from './frame.ts'
 import { followAim, followShift } from './follow.ts'
 import { limitCloseUpOrbit, limitOrbit, stepOrbit } from './orbit.ts'
 import { overviewCamera, placeCamera } from './overview-camera.ts'
@@ -216,8 +217,8 @@ function CloseUpLand({
 }
 
 /**
- * Starts the camera on the Overview, framed in the canvas the Vessel table leaves uncovered (and
- * flies back to that framing), and lets the visitor orbit, pan and zoom within the limits of
+ * Starts the camera on the Overview, framed in the canvas the Vessel table leaves uncovered with the
+ * lens shifted there (centreInFree) while the table shows, and lets the visitor orbit, pan and zoom within the limits of
  * the view (orbit.ts). When the view starts a flight it flies the camera (flight.ts) with orbiting
  * off, and reports `arrive` on landing; in a Close-up it reports `zoom` once the camera has pulled
  * out past the distance that leaves it. Outside a flight it softly follows the picked Vessel's
@@ -251,6 +252,8 @@ function CameraRig({
   const element = useThree((state) => state.gl.domElement)
   const orbit = useRef<OrbitControls | null>(null)
   const aspect = useRef(0)
+  /** The lens's shift beside the Vessel table, as a share of the canvas's width (centreInFree). */
+  const lensShift = useRef(0)
   const flight = useRef<{ plan: Flight; elapsed: number } | null>(null)
   const flightWanted = useRef(false)
   const zoomReported = useRef(false)
@@ -290,13 +293,20 @@ function CameraRig({
     const lens = controls.object as PerspectiveCamera
     const now = latest.current
     const viewAspect = size.width / size.height
-    /** The share of the canvas's width the Vessel table hides, which the Overview frames around. */
-    const tableCovers = () =>
-      coveredRight(element, overviewCoverRef?.current ?? null) / Math.max(size.width, 1)
+    /** The share of the canvas's width the Vessel table hides, which the view centres beside. */
+    const tableCovers = coveredRight(element, overviewCoverRef?.current ?? null) / size.width
     // Frame the Overview once the canvas has a size; after that a resize only moves the limits.
+    // The lens centres the view beside the table, easing over when the table comes or goes (a
+    // Card replaces it), straight there on the first frame.
+    lensShift.current =
+      aspect.current === 0
+        ? tableCovers
+        : lensShift.current + (tableCovers - lensShift.current) * (1 - Math.exp(-delta * 6))
+    if (Math.abs(lensShift.current - tableCovers) < 1e-4) lensShift.current = tableCovers
+    centreInFree(lens, lensShift.current)
     if (aspect.current !== viewAspect) {
       if (aspect.current === 0) {
-        const overview = overviewCamera(viewAspect, tableCovers())
+        const overview = overviewCamera(viewAspect, tableCovers)
         placeCamera(lens, overview)
         controls.target.set(...overview.target)
       }
@@ -311,7 +321,7 @@ function CameraRig({
       const goal =
         now.view.kind === 'flyingToStrait'
           ? closeUpPose(straitById(now.view.strait), viewAspect)
-          : overviewPose(viewAspect, tableCovers())
+          : overviewPose(viewAspect, tableCovers)
       const from = poseOf(lens.position, controls.target)
       flight.current = { plan: planFlight(from, goal, now.reducedMotion), elapsed: 0 }
       controls.enabled = false

@@ -1,6 +1,7 @@
 import { WATCH_AREA } from '@strait-watch/ais'
 import { PerspectiveCamera, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
+import { centreInFree } from './frame.ts'
 import { overviewCamera, placeCamera } from './overview-camera.ts'
 import { scenePoint } from './space.ts'
 
@@ -17,6 +18,7 @@ function watchAreaCorners(): Vector3[] {
 
 function cameraFor(aspect: number, covered = 0): PerspectiveCamera {
   const camera = new PerspectiveCamera(50, aspect)
+  centreInFree(camera, covered)
   placeCamera(camera, overviewCamera(aspect, covered))
   return camera
 }
@@ -58,7 +60,7 @@ describe('the Overview camera', () => {
     expect(northOnScreen.y).toBeGreaterThan(southOnScreen.y)
   })
 
-  it('with the right of the screen covered, frames the whole Watch Area in the part left free', () => {
+  it('with the right of the screen covered and the lens shifted, frames the whole Watch Area in the part left free', () => {
     // A 1280×720 window with the Vessel table over its right 528 px.
     const aspect = 1280 / 720
     const covered = 528 / 1280
