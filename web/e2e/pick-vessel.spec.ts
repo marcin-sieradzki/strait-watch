@@ -92,6 +92,8 @@ async function dragOresundTo(page: Page, x: number): Promise<void> {
 test('clicks a Vessel in Øresund, flies into the Close-up with its Card, and Esc undoes each step', async ({
   page,
 }) => {
+  // About 20 s on Marcin's Mac: the drags and zoom steps take most of it.
+  test.setTimeout(60_000)
   await page.goto('/')
   await expect(view(page)).toHaveAttribute('data-view', 'overview')
   // In the Overview a Strait's extent is only a few px across, mostly under its marker: zoom in
@@ -125,7 +127,7 @@ test('clicks a Vessel in Øresund, flies into the Close-up with its Card, and Es
         }
         return kind
       },
-      // Inside the test's own 30 s, so a miss reports here rather than as a test timeout.
+      // Inside the test's own timeout, so a miss reports here rather than as a test timeout.
       { timeout: 20_000, intervals: [500] },
     )
     .not.toMatch(/overview|no Vessel found/)
