@@ -1,13 +1,12 @@
-import { Button } from '@mylder/perron'
 import { STRAITS, type StraitId } from '@strait-watch/ais'
+import { Button } from '@ui-sdk/react/button'
 import type { RefObject } from 'react'
 import styles from './StraitMarkers.module.css'
 
 /**
  * A marker on each Strait in the Overview, so visitors see where there is more to fly into: design
- * B's dark marker, an outline Perron Button (a light edge and light words) on a dark plate of
- * Perron's overlay surface, so it reads over the map without glaring, that flies into its
- * Close-up. The scene moves each plate over its Strait every frame through `markersRef`, so React
+ * B's marker, an outline Button on a plate of Perron's overlay surface (dark in the dark theme, light
+ * in the light one), so it reads over the map without glaring, that flies into its Close-up. The scene moves each plate over its Strait every frame through `markersRef`, so React
  * never re-renders them as the camera moves.
  */
 export function StraitMarkers({
@@ -34,8 +33,7 @@ export function StraitMarkers({
           }}
         >
           <Button
-            variant="outline"
-            size="small"
+            className={styles.button}
             aria-label={`Fly into ${name}`}
             onClick={() => onPick(id)}
           >

@@ -1,0 +1,18 @@
+/* Perron's map hover card, just above and right of the pointer; it never takes the pointer. */
+.name {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 10;
+  margin: calc(-1 * var(--perron-space-800)) 0 0 var(--perron-space-300);
+  padding: var(--perron-space-100) var(--perron-space-200);
+  border: 1px solid var(--perron-color-border-subtle);
+  border-radius: var(--perron-radius-sm);
+  background: var(--perron-color-surface-overlay);
+  backdrop-filter: blur(var(--perron-effect-glass-blur));
+  box-shadow: var(--perron-shadow-panel);
+  font: var(--perron-typography-label-sm);
+  color: var(--perron-color-text-primary);
+  white-space: nowrap;
+  pointer-events: none;
+}

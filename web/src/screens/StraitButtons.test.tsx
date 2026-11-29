@@ -1,5 +1,4 @@
-import { PerronProvider } from '@mylder/perron'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ViewEvent, ViewState } from '../view/view.ts'
@@ -9,19 +8,15 @@ afterEach(cleanup)
 
 function renderButtons(view: ViewState, phone = false) {
   const onViewEvent = vi.fn<(event: ViewEvent) => void>()
-  render(
-    <PerronProvider locale="en">
-      <StraitButtons view={view} phone={phone} onViewEvent={onViewEvent} />
-    </PerronProvider>,
-  )
+  render(<StraitButtons view={view} phone={phone} onViewEvent={onViewEvent} />)
   return onViewEvent
 }
 
 describe('the Strait buttons', () => {
-  it('shows Overview and every Strait in a named group, the current one pressed', () => {
+  it('shows Overview and every Strait in a named radio group, the current one checked', () => {
     renderButtons({ kind: 'closeUp', strait: 'storebaelt' })
-    const group = screen.getByRole('group', { name: 'Straits' })
-    const buttons = Array.from(group.querySelectorAll('button'))
+    const group = screen.getByRole('radiogroup', { name: 'Straits' })
+    const buttons = within(group).getAllByRole('radio')
     expect(buttons.map((button) => button.textContent)).toEqual([
       'Overview',
       'Øresund',
@@ -30,14 +25,14 @@ describe('the Strait buttons', () => {
       'Skagen',
     ])
     expect(
-      buttons.filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent),
+      buttons.filter((b) => b.getAttribute('aria-checked') === 'true').map((b) => b.textContent),
     ).toEqual(['Storebælt'])
   })
 
   it('flies into a Strait when its button is pressed', async () => {
     const user = userEvent.setup()
     const onViewEvent = renderButtons({ kind: 'overview' })
-    await user.click(screen.getByRole('button', { name: 'Lillebælt' }))
+    await user.click(screen.getByRole('radio', { name: 'Lillebælt' }))
     expect(onViewEvent).toHaveBeenCalledExactlyOnceWith({
       type: 'pickStrait',
       strait: 'lillebaelt',
@@ -47,13 +42,13 @@ describe('the Strait buttons', () => {
   it('goes back to the Overview when Overview is pressed', async () => {
     const user = userEvent.setup()
     const onViewEvent = renderButtons({ kind: 'closeUp', strait: 'oresund' })
-    await user.click(screen.getByRole('button', { name: 'Overview' }))
+    await user.click(screen.getByRole('radio', { name: 'Overview' }))
     expect(onViewEvent).toHaveBeenCalledExactlyOnceWith({ type: 'back' })
   })
 
   it('on a phone, is a Select that lists the same choices and flies into the one chosen', async () => {
     const onViewEvent = renderButtons({ kind: 'overview' }, true)
-    expect(screen.queryByRole('group', { name: 'Straits' })).toBeNull()
+    expect(screen.queryByRole('radiogroup', { name: 'Straits' })).toBeNull()
     fireEvent.click(screen.getByRole('combobox', { name: 'Strait' }))
     const options = await screen.findAllByRole('option')
     expect(options.map((option) => option.textContent)).toEqual([

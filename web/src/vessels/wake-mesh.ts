@@ -15,7 +15,7 @@ import { glyphYaw } from './glyph-pose.ts'
 import { withInstanceOpacity } from './instance-opacity.ts'
 import { wakeLength } from './wake.ts'
 
-/** The foam colour of a wake, on the dark sea. */
+/** The foam colour of a wake on the dark sea, until the scene sets its theme's. */
 export const WAKE_COLOUR = '#cfe6ee'
 
 /** Metres the strip floats over the sea plane, with the polygon offset, against z-fighting. */
@@ -33,6 +33,8 @@ const FAR_HALF_WIDTH = 0.16
 export type WakeMesh = {
   mesh: InstancedMesh
   draw(vessels: readonly DrawnVessel[], view: VesselView): void
+  /** The foam's colour, for the theme's sea. */
+  setColour(colour: string): void
   dispose(): void
 }
 
@@ -87,6 +89,9 @@ export function createWakeMesh(): WakeMesh {
       mesh.count = count
       mesh.instanceMatrix.needsUpdate = true
       opacity.needsUpdate = true
+    },
+    setColour(colour) {
+      material.color.set(colour)
     },
     dispose() {
       mesh.geometry.dispose()

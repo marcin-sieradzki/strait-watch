@@ -25,6 +25,8 @@
   left: max(var(--perron-space-200), env(safe-area-inset-left, 0px));
   right: max(var(--perron-space-200), env(safe-area-inset-right, 0px));
   display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
   justify-items: start;
   gap: var(--perron-space-200);
   pointer-events: none;
@@ -35,11 +37,12 @@
 }
 
 .controls > .topBar {
+  grid-column: 1 / -1;
   justify-self: stretch;
 }
 
-/* The top bar: the app's name, the Strait buttons and search on one glass panel, wrapping onto
-   more rows where the screen is narrow. Its pieces share one centre line. */
+/* The top bar: the app's name, the Strait buttons, search and the dark mode switch on one glass
+   panel, wrapping onto more rows where the screen is narrow. Its pieces share one centre line. */
 .topBar {
   display: flex;
   flex-wrap: wrap;
@@ -60,11 +63,14 @@
 .title {
   display: flex;
   margin: 0;
+  font: var(--perron-typography-heading-sm);
   color: var(--perron-color-text-primary);
   white-space: nowrap;
 }
 
 .count {
+  font: var(--perron-typography-body-sm);
+  color: var(--perron-color-text-secondary);
   white-space: nowrap;
 }
 
@@ -72,7 +78,7 @@
   margin-inline-start: auto;
 }
 
-/* 18rem: Perron has no size token near a search field's width. */
+/* 18rem: there is no size token near a search field's width. */
 .search {
   inline-size: min(18rem, 100%);
 }
@@ -99,7 +105,7 @@
 }
 
 .notice > * {
-  /* A transient status, as wide as Perron's Toast. */
+  /* A transient status, as wide as Perron's Toast token. */
   inline-size: min(var(--perron-size-toast-width), 100%);
   pointer-events: auto;
 }

@@ -1,19 +1,33 @@
-/**
- * Design B's flat map (spec #24): a dark sea, darker-than-mid land and a faint blue-grey glow on
- * the coast. The sea is also the scene's background and fog, so the far map fades into it.
- *
- * These are literals, not Perron's CSS tokens, because WebGL can't read CSS custom properties:
- * they become the canvas's clear colour, its fog and constants in the land's shaders, all set
- * when the scene is built. DOM pieces use the tokens themselves (the reduced-motion veil is
- * `var(--perron-color-map-water)`).
- */
+import type { Theme } from '../theme/theme.ts'
 
-/** Mirrors Perron's dark `--perron-color-map-water` (the page is always Perron's dark theme). */
-export const SEA = '#0a1115'
 /**
- * Deliberately lighter than Perron's dark `--perron-color-map-land` (#151b1e): seen at design B's
- * tilt, through the fog, the token's land barely parts from the sea.
+ * Design B's flat map (spec #24) in each theme: the sea, the land, a faint glow on the coast and
+ * the foam of a wake. The sea is also the scene's background and fog, so the far map fades into
+ * it.
+ *
+ * Values, not Perron's CSS tokens, because WebGL can't read CSS custom properties: they become the
+ * canvas's clear colour, its fog and constants in the land's shaders. The sea mirrors Perron's
+ * `--perron-color-map-water` in that theme, which the DOM reads itself (the reduced-motion veil,
+ * the page behind the canvas).
  */
-export const LAND = '#25313a'
-/** The coast glow; Perron has no token for it. */
-export const COAST_GLOW = '#6f8ca3'
+export type MapPalette = { sea: string; land: string; coastGlow: string; wake: string }
+
+export const MAP_PALETTES: Record<Theme, MapPalette> = {
+  dark: {
+    sea: '#0a1115',
+    // Deliberately lighter than Perron's dark map land (#151b1e): seen at design B's tilt,
+    // through the fog, the token's land barely parts from the sea.
+    land: '#25313a',
+    coastGlow: '#6f8ca3',
+    wake: '#cfe6ee',
+  },
+  light: {
+    sea: '#c4d4dd',
+    // Perron's light `--perron-color-map-land`.
+    land: '#edefeb',
+    // Perron's light `--perron-color-map-water-label`: a blue-grey that reads as a coast on the
+    // light sea.
+    coastGlow: '#5f7a88',
+    wake: '#ffffff',
+  },
+}

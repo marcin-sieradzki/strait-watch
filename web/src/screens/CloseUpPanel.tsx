@@ -1,5 +1,6 @@
-import { Alert, Button, Surface, Text } from '@mylder/perron'
 import { straitById, type StraitId } from '@strait-watch/ais'
+import { Button } from '@ui-sdk/react/button'
+import { Alert } from '../ui/Alert.tsx'
 import styles from './CloseUpPanel.module.css'
 
 /**
@@ -20,16 +21,10 @@ export function CloseUpPanel({
 }) {
   const { name } = straitById(strait)
   return (
-    <Surface
-      variant="glass"
-      className={`${styles.panel} ${className ?? ''}`}
-      render={<section aria-label="Close-up" />}
-    >
+    <section aria-label="Close-up" className={`glass ${styles.panel} ${className ?? ''}`}>
       <div className={styles.bar}>
-        <h2 className={styles.name}>
-          <Text variant="heading-md">{name}</Text>
-        </h2>
-        <Button variant="outline" size="small" onClick={onBack}>
+        <h2 className={styles.name}>{name}</h2>
+        <Button className={styles.back} onClick={onBack}>
           Back to the Overview
         </Button>
       </div>
@@ -38,6 +33,6 @@ export function CloseUpPanel({
           Go back to the Overview, or reload the page to try again.
         </Alert>
       ) : null}
-    </Surface>
+    </section>
   )
 }

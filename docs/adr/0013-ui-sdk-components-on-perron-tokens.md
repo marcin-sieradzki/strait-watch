@@ -1,0 +1,5 @@
+# ui-sdk components on Perron's tokens, in a light and a dark theme
+
+Every UI piece is a ui-sdk component (`@ui-sdk/react`, Marcin's choice on 2026-11-29), styled with Perron's tokens (`@mylder/perron/perron.css`): ui-sdk gives the behaviour, keyboard, focus and ARIA, and an agent bridge (`createAgent`); Perron keeps the look, so Strait Watch still sits in the Perron and Mylder family. No Perron component is used any more. This replaces the "every piece of UI from Perron" part of ADR 0003; the rest of 0003 (Next.js, React Three Fiber) stands.
+
+The page has a light and a dark theme: `data-theme` on `<html>`, set before the first paint from the visitor's choice or the system's (`src/theme/`), switches Perron's token sets, and with them ui-sdk's `--ui-*` tokens (`app/globals.css`). The scene can't read CSS, so it takes the theme's map palette (`scene/colours.ts`) as a prop. Where ui-sdk has no component (an alert that stays while its cause lasts), a small local one in `src/ui/` uses Perron's tokens.

@@ -15,4 +15,11 @@
 
 .name {
   margin: 0;
+  font: var(--perron-typography-heading-md);
+}
+
+.back {
+  border-radius: var(--perron-radius-full);
+  background: transparent;
+  font: var(--perron-typography-label-sm);
 }

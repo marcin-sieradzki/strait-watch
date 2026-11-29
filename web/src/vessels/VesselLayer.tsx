@@ -22,6 +22,7 @@ export function VesselLayer({
   minPixels = OVERVIEW_MIN_PIXELS,
   picked = null,
   meshesRef,
+  wakeColour,
 }: {
   store: VesselStore
   /** The shortest a glyph may look on screen, CSS px. */
@@ -30,6 +31,8 @@ export function VesselLayer({
   picked?: Mmsi | null
   /** Handed the glyph meshes, for picking and the picked Vessel's highlight (picking/). */
   meshesRef?: RefObject<readonly InstancedMesh[] | null>
+  /** The foam of a wake on the theme's sea. */
+  wakeColour?: string
 }) {
   const meshes = useMemo(() => createVesselMeshes(), [])
   useEffect(() => () => meshes.dispose(), [meshes])
@@ -42,6 +45,9 @@ export function VesselLayer({
   }, [meshes, meshesRef])
   const wakes = useMemo(() => createWakeMesh(), [])
   useEffect(() => () => wakes.dispose(), [wakes])
+  useEffect(() => {
+    if (wakeColour) wakes.setColour(wakeColour)
+  }, [wakes, wakeColour])
   const shadows = useMemo(() => createShadowMesh(), [])
   useEffect(() => () => shadows.dispose(), [shadows])
   // It re-reads the store only when an event has changed it.

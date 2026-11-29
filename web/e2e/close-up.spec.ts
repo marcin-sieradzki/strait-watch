@@ -34,13 +34,13 @@ test('with reduced motion, enters Øresund from its top-bar button and leaves it
 }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
-  const straits = page.getByRole('group', { name: 'Straits' })
-  await straits.getByRole('button', { name: 'Øresund' }).click()
+  const straits = page.getByRole('radiogroup', { name: 'Straits' })
+  await straits.getByRole('radio', { name: 'Øresund' }).click()
   // A reduced-motion flight is a 0.6 s fade.
   await expect(view(page)).toHaveAttribute('data-view', 'closeUp', { timeout: 3_000 })
   await expect(page.getByRole('heading', { name: 'Øresund' })).toBeVisible()
-  await expect(straits.getByRole('button', { name: 'Øresund' })).toHaveAttribute(
-    'aria-pressed',
+  await expect(straits.getByRole('radio', { name: 'Øresund' })).toHaveAttribute(
+    'aria-checked',
     'true',
   )
 

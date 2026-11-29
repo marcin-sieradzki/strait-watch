@@ -1,0 +1,45 @@
+.search {
+  display: flex;
+  align-items: center;
+  gap: var(--perron-space-200);
+}
+
+/* Named for screen readers and agents; the placeholder says what to type. */
+.label {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.input {
+  flex: 1;
+  min-inline-size: 0;
+  border-radius: var(--perron-radius-full);
+  padding-inline: var(--perron-space-400);
+  background: var(--perron-color-surface-raised);
+  font: var(--perron-typography-body-sm);
+}
+
+.list {
+  border-radius: var(--perron-radius-lg);
+  inline-size: max(var(--anchor-width), 16rem);
+}
+
+.item {
+  display: grid;
+  gap: var(--perron-space-050);
+  height: auto;
+  padding-block: var(--perron-space-150);
+}
+
+.name {
+  font: var(--perron-typography-label);
+}
+
+.mmsi {
+  font: var(--perron-typography-data-sm);
+  color: var(--perron-color-text-secondary);
+}

@@ -1,11 +1,45 @@
-/* The page background is the app's to set (Perron's base.css). */
+@layer ui-sdk;
+
+/* ui-sdk's components (web.css) in Perron's tokens: Perron sets the light or dark set from
+   `data-theme` on <html> (THEME_SCRIPT), so every component follows the page's theme. */
+:root {
+  --ui-background: var(--perron-color-surface-raised);
+  --ui-foreground: var(--perron-color-text-primary);
+  --ui-muted: var(--perron-color-surface-selected);
+  --ui-muted-foreground: var(--perron-color-text-secondary);
+  --ui-border: var(--perron-color-border-subtle);
+  --ui-input: var(--perron-color-border-control);
+  --ui-primary: var(--perron-color-surface-inverse);
+  --ui-primary-foreground: var(--perron-color-text-inverse);
+  --ui-destructive: var(--perron-color-text-danger);
+  --ui-ring: var(--perron-color-border-focus);
+  --ui-ring-border: var(--perron-color-border-focus);
+  --ui-shadow: var(--perron-shadow-panel);
+  --ui-radius: var(--perron-radius-md);
+  --ui-font-sans: var(--perron-font-family-body);
+  --ui-font-mono: var(--perron-font-family-data);
+  --ui-font-size: var(--perron-font-size-325);
+}
+
 html,
 body {
   height: 100%;
   margin: 0;
 }
 
+/* The page background is the app's to set (Perron's base.css): the sea, under the scene. */
 body {
-  background: var(--perron-color-surface-default);
+  background: var(--perron-color-map-water);
   overflow: hidden;
+}
+
+/* A panel floating over the map: Perron's glass surface (its Surface's `glass` variant). */
+.glass {
+  border: 1px solid var(--perron-color-border-subtle);
+  border-radius: var(--perron-radius-xl);
+  background-color: var(--perron-color-surface-overlay);
+  backdrop-filter: blur(var(--perron-effect-glass-blur))
+    saturate(var(--perron-effect-glass-saturate));
+  box-shadow: var(--perron-shadow-panel);
+  color: var(--perron-color-text-primary);
 }

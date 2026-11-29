@@ -1,0 +1,13 @@
+/* Perron's map attribution: small secondary text on a faint overlay plate. */
+.credits {
+  margin: 0;
+  padding: var(--perron-space-050) var(--perron-space-200);
+  border-radius: var(--perron-radius-sm);
+  background: var(--perron-color-surface-overlay);
+  font: var(--perron-typography-caption);
+  color: var(--perron-color-text-secondary);
+}
+
+.credits a {
+  color: inherit;
+}
