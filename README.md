@@ -4,6 +4,7 @@ A live 3D view of ship traffic in Danish waters. A flat, dark map of the Danish 
 
 - Vocabulary: [GLOSSARY.md](GLOSSARY.md)
 - Decisions: [docs/adr/](docs/adr/)
+- How it fits together: [docs/architecture.md](docs/architecture.md)
 - Specs: issues #1 (Overview and Close-ups, first as a point cloud), #2 (live feed worker), #3 (Vessels in the scene) and #24 (the flat map). Their tickets are sub-issues.
 - Prototype this grows from: home-repo PR 5 (`prototypes/`), a plain Three.js overview of Danish waters with four strait close-ups.
 
