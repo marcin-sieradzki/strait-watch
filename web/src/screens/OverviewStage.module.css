@@ -39,7 +39,7 @@
 }
 
 /* The top bar: the app's name, the Strait buttons and search on one glass panel, wrapping onto
-   more rows where the screen is narrow. */
+   more rows where the screen is narrow. Its pieces share one centre line. */
 .topBar {
   display: flex;
   flex-wrap: wrap;
@@ -48,7 +48,17 @@
   padding: var(--perron-space-200) var(--perron-space-300);
 }
 
+/* The app's name and the Vessel count share one text baseline, whatever their sizes. */
+.brand {
+  display: flex;
+  align-items: baseline;
+  gap: var(--perron-space-200);
+}
+
+/* A flex box, so the h1's own (larger) font sets no strut that sinks the name below the Strait
+   buttons' labels. */
 .title {
+  display: flex;
   margin: 0;
   color: var(--perron-color-text-primary);
   white-space: nowrap;
