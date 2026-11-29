@@ -90,8 +90,10 @@ export function OverviewStage() {
       <FeedNotice className={styles.notice} notice={notice} />
       <div className={styles.controls}>
         <header className={`glass ${styles.topBar}`}>
-          <h1 className={styles.title}>Strait Watch</h1>
-          <VesselCount className={styles.count} store={feed.store} />
+          <div className={styles.brand}>
+            <h1 className={styles.title}>Strait Watch</h1>
+            <VesselCount className={styles.count} store={feed.store} />
+          </div>
           <StraitButtons
             className={styles.straits}
             view={view}
