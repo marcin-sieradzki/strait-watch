@@ -43,7 +43,7 @@ import {
 import { followAim, followShift } from './follow.ts'
 import { limitCloseUpOrbit, limitOrbit, stepOrbit } from './orbit.ts'
 import { overviewCamera, placeCamera } from './overview-camera.ts'
-import { SEA } from './colours.ts'
+import type { MapPalette } from './colours.ts'
 import { RENDER_ORDER } from './render-order.ts'
 import { screenPoint } from './screen-anchor.ts'
 import { scenePoint } from './space.ts'
@@ -64,6 +64,8 @@ const CLOSE_UP_GLOW_OPACITY = 0.45
 
 export type SceneProps = {
   className?: string
+  /** The theme's map colours: the sea, land, coast glow and wakes. */
+  palette: MapPalette
   /** The Overview's land, once loaded; the sea alone without it. */
   land: LandShape | null
   /** The land of the Strait being entered, shown or left, once loaded; the Overview's alone without it. */
@@ -90,11 +92,12 @@ export type SceneProps = {
 }
 
 /**
- * The 3D scene: the Overview's flat land (once loaded) on a dark sea that fades into mist, the
+ * The 3D scene: the Overview's flat land (once loaded) on the theme's sea that fades into mist, the
  * Close-up being viewed fading in over it, the Vessels, and the camera rig that orbits and flies.
  */
 export function Scene({
   className,
+  palette,
   land,
   closeUp,
   view,
@@ -116,8 +119,8 @@ export function Scene({
 
   return (
     <Canvas className={className} dpr={[1, 2]} gl={{ antialias: true }} flat>
-      <color attach="background" args={[SEA]} />
-      <fog attach="fog" args={[SEA, 1, 2]} />
+      <color attach="background" args={[palette.sea]} />
+      <fog attach="fog" args={[palette.sea, 1, 2]} />
       <CameraRig
         view={view}
         onViewEvent={onViewEvent}
@@ -131,7 +134,7 @@ export function Scene({
       <PlaceLabelPlacer labelsRef={placesRef} />
       <mesh position={SEA_CENTRE} rotation-x={-Math.PI / 2} renderOrder={RENDER_ORDER.sea}>
         <planeGeometry args={SEA_SIZE} />
-        <meshBasicMaterial color={SEA} depthTest={false} depthWrite={false} />
+        <meshBasicMaterial color={palette.sea} depthTest={false} depthWrite={false} />
       </mesh>
       {land ? (
         <LandLayer
@@ -139,6 +142,7 @@ export function Scene({
           edgeFade={overviewEdgeFade(land.header.extent)}
           glowWidth={OVERVIEW_GLOW_WIDTH}
           glowOpacity={OVERVIEW_GLOW_OPACITY}
+          palette={palette}
         />
       ) : null}
       {closeUp ? (
@@ -149,6 +153,7 @@ export function Scene({
           shown={view.kind === 'closeUp'}
           reducedMotion={reducedMotion}
           fade={closeUpFade}
+          palette={palette}
         />
       ) : null}
       <VesselLayer
@@ -156,6 +161,7 @@ export function Scene({
         minPixels={view.kind === 'closeUp' ? CLOSE_UP_MIN_PIXELS : OVERVIEW_MIN_PIXELS}
         picked={picked}
         meshesRef={meshes}
+        wakeColour={palette.wake}
       />
       <PickedHighlight meshesRef={meshes} picked={picked} />
       <VesselPicking
@@ -177,11 +183,13 @@ function CloseUpLand({
   shown,
   reducedMotion,
   fade,
+  palette,
 }: {
   land: LandShape
   shown: boolean
   reducedMotion: boolean
   fade: CloseUpFade
+  palette: MapPalette
 }) {
   useEffect(() => {
     fade.reset()
@@ -197,6 +205,7 @@ function CloseUpLand({
       glowWidth={CLOSE_UP_GLOW_WIDTH}
       glowOpacity={CLOSE_UP_GLOW_OPACITY}
       fade={fade.uniform}
+      palette={palette}
     />
   )
 }

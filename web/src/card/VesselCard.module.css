@@ -1,5 +1,108 @@
-/* Beside the scene, at Perron's DetailPanel width; on a phone the bottom sheet spans the screen
-   (Perron's Sheet). */
-.card[data-anchor='right'] {
-  inline-size: min(var(--perron-size-detail-width), 100vw);
+/* Beside the scene, under the top bar in the stage's control grid (`inline`), at Perron's detail
+   panel width and as tall as its facts; on a phone a bottom sheet that spans the screen. */
+.card {
+  position: static;
+  grid-column: 2;
+  grid-row: 2;
+  inline-size: min(var(--perron-size-detail-width), calc(100vw - 2 * var(--perron-space-200)));
+  max-block-size: calc(100dvh - 7rem);
+  height: auto;
+  margin: 0;
+  gap: var(--perron-space-400);
+  padding: var(--perron-space-400);
+  overflow-y: auto;
+  font: var(--perron-typography-body-sm);
+}
+
+.card[data-anchor='bottom'] {
+  position: fixed;
+  top: auto;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  inline-size: 100%;
+  max-block-size: 60dvh;
+  padding-bottom: max(var(--perron-space-400), env(safe-area-inset-bottom, 0px));
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--perron-space-200);
+}
+
+.title {
+  margin: 0;
+  font: var(--perron-typography-heading-md);
+  overflow-wrap: anywhere;
+}
+
+.close {
+  flex: none;
+  border-color: transparent;
+  border-radius: var(--perron-radius-full);
+  background: transparent;
+}
+
+.close:hover {
+  background: var(--perron-color-surface-hover);
+}
+
+.close svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.facts {
+  display: grid;
+  gap: var(--perron-space-100);
+  margin: 0;
+}
+
+.fact {
+  display: grid;
+  grid-template-columns: 7rem 1fr;
+  gap: var(--perron-space-200);
+}
+
+.fact dt {
+  color: var(--perron-color-text-secondary);
+}
+
+.fact dd {
+  margin: 0;
+  font: var(--perron-typography-label);
+  color: var(--perron-color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.voyage {
+  display: grid;
+  gap: var(--perron-space-200);
+  padding-top: var(--perron-space-300);
+  border-top: 1px solid var(--perron-color-border-subtle);
+}
+
+.section {
+  margin: 0;
+  font: var(--perron-typography-overline);
+  color: var(--perron-color-text-secondary);
+  text-transform: uppercase;
+}
+
+/* Perron's dashed info tag: what the crew typed in, not what the transponder measured. */
+.tag {
+  padding: var(--perron-space-050) var(--perron-space-200);
+  border: 1px dashed var(--perron-color-text-info);
+  border-radius: var(--perron-radius-full);
+  font: var(--perron-typography-label-sm);
+  color: var(--perron-color-text-info);
+  white-space: nowrap;
 }

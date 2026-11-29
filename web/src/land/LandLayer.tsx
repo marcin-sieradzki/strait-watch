@@ -3,7 +3,7 @@
 import type { LandShape } from '@strait-watch/ais'
 import { useEffect, useMemo } from 'react'
 import { BufferAttribute, BufferGeometry, type IUniform, type Vector4 } from 'three'
-import { COAST_GLOW, LAND, SEA } from '../scene/colours.ts'
+import type { MapPalette } from '../scene/colours.ts'
 import { RENDER_ORDER } from '../scene/render-order.ts'
 import { glowMaterial, landMaterial } from '../scene/land-material.ts'
 import { sceneBox } from '../scene/space.ts'
@@ -24,15 +24,17 @@ export function LandLayer({
   glowWidth,
   glowOpacity,
   fade,
+  palette,
 }: {
   land: LandShape
   edgeFade: number
   glowWidth: number
   glowOpacity: number
   fade?: IUniform<number>
+  /** The theme's map colours; a new palette builds new materials. */
+  palette: MapPalette
 }) {
-  const parts = useMemo(() => {
-    const edge = sceneBox(land.header.extent)
+  const shapes = useMemo(() => {
     const fill = new BufferGeometry()
     fill.setAttribute('position', new BufferAttribute(landPositions(land), 3))
     fill.setIndex(new BufferAttribute(land.triangles, 1))
@@ -40,57 +42,64 @@ export function LandLayer({
     const ribbons = new BufferGeometry()
     ribbons.setAttribute('position', new BufferAttribute(glow.positions, 3))
     ribbons.setAttribute('strength', new BufferAttribute(glow.strength, 1))
+    const edge = sceneBox(land.header.extent)
+    return { edge, fill, ribbons, patch: fade ? rectangle(edge) : null }
+  }, [land, glowWidth, fade])
+
+  // Apart from the shapes, so switching the theme builds only new materials.
+  const materials = useMemo(() => {
+    const { edge } = shapes
+    const { sea } = palette
     return {
-      fill,
-      ribbons,
-      fillMaterial: landMaterial({ edge, edgeFade, colour: LAND, fade }),
-      glowMaterial: glowMaterial({
+      fill: landMaterial({ edge, edgeFade, colour: palette.land, sea, fade }),
+      glow: glowMaterial({
         edge,
         edgeFade,
-        colour: COAST_GLOW,
+        colour: palette.coastGlow,
+        sea,
         opacity: glowOpacity,
         fade,
       }),
-      patch: fade
-        ? {
-            geometry: rectangle(edge),
-            material: landMaterial({ edge, edgeFade, colour: SEA, fade }),
-          }
-        : null,
+      patch: fade ? landMaterial({ edge, edgeFade, colour: sea, sea, fade }) : null,
     }
-  }, [land, edgeFade, glowWidth, glowOpacity, fade])
+  }, [shapes, edgeFade, glowOpacity, fade, palette])
 
   useEffect(
     () => () => {
-      parts.fill.dispose()
-      parts.ribbons.dispose()
-      parts.fillMaterial.dispose()
-      parts.glowMaterial.dispose()
-      parts.patch?.geometry.dispose()
-      parts.patch?.material.dispose()
+      shapes.fill.dispose()
+      shapes.ribbons.dispose()
+      shapes.patch?.dispose()
     },
-    [parts],
+    [shapes],
+  )
+  useEffect(
+    () => () => {
+      materials.fill.dispose()
+      materials.glow.dispose()
+      materials.patch?.dispose()
+    },
+    [materials],
   )
 
   return (
     <>
-      {parts.patch ? (
+      {shapes.patch && materials.patch ? (
         <mesh
-          geometry={parts.patch.geometry}
-          material={parts.patch.material}
+          geometry={shapes.patch}
+          material={materials.patch}
           renderOrder={RENDER_ORDER.closeUpPatch}
           frustumCulled={false}
         />
       ) : null}
       <mesh
-        geometry={parts.fill}
-        material={parts.fillMaterial}
+        geometry={shapes.fill}
+        material={materials.fill}
         renderOrder={fade ? RENDER_ORDER.closeUpLand : RENDER_ORDER.land}
         frustumCulled={false}
       />
       <mesh
-        geometry={parts.ribbons}
-        material={parts.glowMaterial}
+        geometry={shapes.ribbons}
+        material={materials.glow}
         renderOrder={fade ? RENDER_ORDER.closeUpGlow : RENDER_ORDER.glow}
         frustumCulled={false}
       />

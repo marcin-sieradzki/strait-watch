@@ -1,5 +1,5 @@
-import { Alert } from '@mylder/perron'
 import type { FeedNotice as Notice } from '../feed/feed-client.ts'
+import { Alert } from '../ui/Alert.tsx'
 
 const COPY: Record<Notice, { title: string; body: string }> = {
   delayed: {
@@ -13,7 +13,7 @@ const COPY: Record<Notice, { title: string; body: string }> = {
 }
 
 /**
- * Tells the visitor when the ships may not be current: Perron's Alert inside a polite live region
+ * Tells the visitor when the ships may not be current: a warning Alert inside a polite live region
  * that stays mounted, so screen readers announce the notice when it appears.
  */
 export function FeedNotice({ className, notice }: { className?: string; notice: Notice | null }) {

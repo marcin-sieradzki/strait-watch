@@ -18,8 +18,7 @@ export default defineConfig({
           environment: 'jsdom',
           include: ['src/**/*.test.tsx'],
           css: true,
-          // Perron's components import their own CSS, which only Vite can load.
-          server: { deps: { inline: ['@mylder/perron'] } },
+          setupFiles: ['src/testing/jsdom-setup.ts'],
         },
       },
     ],

@@ -1,0 +1,40 @@
+/* A segmented control on glass: an inset track, the checked Strait on a raised pill. */
+.segments {
+  border-color: transparent;
+  border-radius: var(--perron-radius-full);
+  background: var(--perron-color-surface-selected);
+}
+
+.segments [data-slot='segmented-control-item'] {
+  padding-inline: var(--perron-space-300);
+  border-radius: var(--perron-radius-full);
+  font: var(--perron-typography-label-sm);
+  color: var(--perron-color-text-secondary);
+}
+
+.segments [data-slot='segmented-control-item'][data-checked] {
+  color: var(--perron-color-text-primary);
+}
+
+.segments [data-slot='segmented-control-indicator'] {
+  border-color: var(--perron-color-border-subtle);
+  border-radius: var(--perron-radius-full);
+  background: var(--perron-color-surface-raised);
+  box-shadow: var(--perron-shadow-thumb);
+}
+
+.select {
+  display: flex;
+  align-items: center;
+  gap: var(--perron-space-200);
+}
+
+/* Named for screen readers and agents; the bar has no room to show it. */
+.label {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

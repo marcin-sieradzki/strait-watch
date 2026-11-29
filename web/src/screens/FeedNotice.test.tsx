@@ -1,4 +1,3 @@
-import { PerronProvider } from '@mylder/perron'
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { FeedNotice as Notice } from '../feed/feed-client.ts'
@@ -7,11 +6,7 @@ import { FeedNotice } from './FeedNotice.tsx'
 afterEach(cleanup)
 
 function renderNotice(notice: Notice | null) {
-  return render(
-    <PerronProvider locale="en">
-      <FeedNotice notice={notice} />
-    </PerronProvider>,
-  )
+  return render(<FeedNotice notice={notice} />)
 }
 
 describe('the Feed Notice', () => {
@@ -24,11 +19,7 @@ describe('the Feed Notice', () => {
 
   it('says the live feed is delayed, inside the live region', () => {
     const { rerender } = renderNotice(null)
-    rerender(
-      <PerronProvider locale="en">
-        <FeedNotice notice="delayed" />
-      </PerronProvider>,
-    )
+    rerender(<FeedNotice notice="delayed" />)
     expect(screen.getByRole('status').textContent).toContain('Live feed delayed')
   })
 

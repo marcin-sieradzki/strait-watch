@@ -1,4 +1,3 @@
-import { PerronProvider } from '@mylder/perron'
 import { act, cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createVesselStore } from '../feed/vessel-store.ts'
@@ -9,11 +8,7 @@ afterEach(cleanup)
 
 function renderCount() {
   const store = createVesselStore()
-  render(
-    <PerronProvider locale="en">
-      <VesselCount store={store} />
-    </PerronProvider>,
-  )
+  render(<VesselCount store={store} />)
   return store
 }
 

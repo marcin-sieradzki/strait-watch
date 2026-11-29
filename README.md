@@ -20,10 +20,10 @@ A live 3D view of ship traffic in Danish waters. A flat, dark map of the Danish 
 - Between Position Reports a Vessel glides along its course and speed (dead reckoning), capped at 60 seconds, and eases to the real position when the next report lands.
 - Clicking a Vessel in a Strait flies to that Close-up and opens the Vessel Card. Clicking one outside every Strait centres the Overview on it and opens the card. Esc, a Back button or zooming out returns to the Overview.
 - Search by name or MMSI picks a Vessel as if it were clicked. No type filters or lists in v1.
-- The worker exposes `/health` with the age of its last aisstream message. The web app shows a Perron notice, "Live feed delayed", when the stream is quiet for more than 60 seconds or SSE drops, and reconnects on its own.
+- The worker exposes `/health` with the age of its last aisstream message. The web app shows a notice, "Live feed delayed", when the stream is quiet for more than 60 seconds or SSE drops, and reconnects on its own.
 - Work is done when `npm run check` passes (types, lint, unit tests). Vercel deploys `web` from main, and a GitHub Action runs `fly deploy` for the worker when `worker/` or `ais/` change on main. Playwright runs on Marcin's computer.
 - A credit line is always visible: "AIS: aisstream.io · Map © OpenStreetMap contributors" (OSM's ODbL requires it).
-- A top bar holds the count of Vessels reporting, the Strait buttons (Overview, Øresund, Storebælt, Lillebælt, Skagen; Perron's SegmentedControl, the current one pressed) and the search; on a phone the Strait buttons are Perron's Select. The whole app takes Perron's dark theme (spec #24).
+- A top bar holds the count of Vessels reporting, the Strait buttons (Overview, Øresund, Storebælt, Lillebælt, Skagen; a ui-sdk segmented control, the current one checked), the search and a dark mode switch; on a phone the Strait buttons are a ui-sdk Select. The UI is ui-sdk on Perron's tokens (ADR 0013), and the whole page, map and ships included, has a light and a dark theme: it follows the system until the visitor picks one.
 - Phones are supported in v1: the same flat map, and the Vessel card as a bottom sheet.
 
 ## Repo layout and scripts

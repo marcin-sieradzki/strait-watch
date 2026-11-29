@@ -22,7 +22,7 @@ export function pressedStraitButton(view: ViewState): StraitButton {
   return view.kind === 'flyingToStrait' || view.kind === 'closeUp' ? view.strait : 'overview'
 }
 
-/** Whether a value Perron's controls report (a plain string) is one of the buttons. */
+/** Whether a value the Strait controls report (a plain string) is one of the buttons. */
 export function isStraitButton(value: string): value is StraitButton {
   return STRAIT_BUTTONS.some((button) => button.value === value)
 }

@@ -1,5 +1,5 @@
-import { PerronProvider } from '@mylder/perron'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createVesselStore } from '../feed/vessel-store.ts'
 import { testVessel } from '../vessels/testing/vessel.ts'
@@ -40,15 +40,13 @@ function renderCard(vessel = ferry, anchor?: 'right' | 'bottom') {
   const onClose = vi.fn<() => void>()
   const onEscape = vi.fn<() => void>()
   render(
-    <PerronProvider locale="en">
-      <VesselCard
-        store={store}
-        mmsi={vessel.mmsi}
-        anchor={anchor}
-        onClose={onClose}
-        onEscape={onEscape}
-      />
-    </PerronProvider>,
+    <VesselCard
+      store={store}
+      mmsi={vessel.mmsi}
+      anchor={anchor}
+      onClose={onClose}
+      onEscape={onEscape}
+    />,
   )
   return {
     store,
@@ -160,15 +158,15 @@ describe('the Vessel Card', () => {
     expect(onClose).toHaveBeenCalledOnce()
   })
 
-  it('hands Esc to the view, once, as handled, so the view closes the Card before the Close-up', () => {
+  it('hands Esc with focus in it to the view, once, as handled, so the view closes the Card before the Close-up', async () => {
     const { card, onClose, onEscape } = renderCard()
+    vi.useRealTimers()
+    const user = userEvent.setup()
+    within(card).getByRole('button', { name: 'Close' }).focus()
     const seenByWindow: boolean[] = []
     const onKeyDown = (event: KeyboardEvent) => seenByWindow.push(event.defaultPrevented)
     window.addEventListener('keydown', onKeyDown)
-    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
-    act(() => {
-      card.dispatchEvent(escape)
-    })
+    await user.keyboard('{Escape}')
     window.removeEventListener('keydown', onKeyDown)
     expect(onEscape).toHaveBeenCalledOnce()
     expect(onClose).not.toHaveBeenCalled()
@@ -176,13 +174,24 @@ describe('the Vessel Card', () => {
     expect(seenByWindow.every((prevented) => prevented)).toBe(true)
   })
 
-  it('hands on Esc pressed with focus outside it, on the scene, once', () => {
-    const { onEscape } = renderCard()
+  it('hands on Esc pressed with focus outside it, on the scene, once, as handled', () => {
+    const { onClose, onEscape } = renderCard()
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
     act(() => {
-      document.body.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
-      )
+      document.body.dispatchEvent(escape)
     })
     expect(onEscape).toHaveBeenCalledOnce()
+    expect(onClose).not.toHaveBeenCalled()
+    expect(escape.defaultPrevented).toBe(true)
+  })
+
+  it('leaves an Esc something else already handled alone', () => {
+    const { onEscape } = renderCard()
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    escape.preventDefault()
+    act(() => {
+      document.body.dispatchEvent(escape)
+    })
+    expect(onEscape).not.toHaveBeenCalled()
   })
 })

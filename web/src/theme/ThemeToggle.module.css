@@ -1,0 +1,30 @@
+/* A round icon button on the top bar's glass, the icon in the text colour. */
+.toggle {
+  flex: none;
+  inline-size: calc(var(--ui-spacing) * 8);
+  padding: 0;
+  justify-content: center;
+  border-color: var(--perron-color-border-subtle);
+  border-radius: var(--perron-radius-full);
+  background: transparent;
+  color: var(--perron-color-text-primary);
+}
+
+.toggle:hover {
+  background: var(--perron-color-surface-hover);
+}
+
+.toggle[data-pressed] {
+  background: transparent;
+  color: var(--perron-color-text-primary);
+}
+
+.toggle svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

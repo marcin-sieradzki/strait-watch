@@ -1,4 +1,3 @@
-import { PerronProvider } from '@mylder/perron'
 import { STRAITS, type StraitId } from '@strait-watch/ais'
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -10,11 +9,7 @@ afterEach(cleanup)
 function renderMarkers() {
   const onPick = vi.fn<(strait: StraitId) => void>()
   const markersRef = { current: new Map<StraitId, HTMLElement>() }
-  render(
-    <PerronProvider locale="en">
-      <StraitMarkers markersRef={markersRef} onPick={onPick} />
-    </PerronProvider>,
-  )
+  render(<StraitMarkers markersRef={markersRef} onPick={onPick} />)
   return { onPick, markersRef }
 }
 

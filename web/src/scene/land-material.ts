@@ -7,11 +7,10 @@ import {
   type IUniform,
   type Vector4,
 } from 'three'
-import { SEA } from './colours.ts'
 
 /**
  * The flat land's materials. Colours are sRGB 0–1 and written to the screen as is (the canvas is
- * `flat`). Both fade into the sea (SEA) with the scene's fog, and towards the edge of their file over
+ * `flat`). Both fade into the sea (`sea`) with the scene's fog, and towards the edge of their file over
  * `edgeFade` metres, so the straight cut at the file's extent never shows.
  *
  * A Close-up's land lies over the Overview's, so it passes a `fade`: the share of it drawn, which
@@ -100,18 +99,20 @@ type Options = {
   edge: Vector4
   edgeFade: number
   colour: string
+  /** The sea they fade into: the theme's map palette. */
+  sea: string
   /** A Close-up's share drawn, 0–1, shared with the scene; the Overview's land has none. */
   fade?: IUniform<number>
 }
 
-function uniforms({ edge, edgeFade, colour }: Options) {
+function uniforms({ edge, edgeFade, colour, sea }: Options) {
   return UniformsUtils.merge([
     UniformsLib.fog,
     {
       uEdge: { value: edge },
       uEdgeFade: { value: edgeFade },
       uColour: { value: srgb(colour) },
-      uSea: { value: srgb(SEA) },
+      uSea: { value: srgb(sea) },
     },
   ])
 }

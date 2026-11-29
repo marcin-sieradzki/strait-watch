@@ -1,6 +1,5 @@
 'use client'
 
-import { Surface, Text } from '@mylder/perron'
 import type { StraitId } from '@strait-watch/ais'
 import dynamic from 'next/dynamic'
 import { useCallback, useRef } from 'react'
@@ -11,8 +10,11 @@ import { VesselHoverName, type HoverReporter } from '../picking/VesselHoverName.
 import type { VesselHover } from '../picking/VesselPicking.tsx'
 import { OVERVIEW_LAND_URL, closeUpLandUrl } from '../land/land.ts'
 import { useLand } from '../land/useLand.ts'
+import { MAP_PALETTES } from '../scene/colours.ts'
 import { PlaceLabels } from '../places/PlaceLabels.tsx'
 import { VesselSearch } from '../search/VesselSearch.tsx'
+import { ThemeToggle } from '../theme/ThemeToggle.tsx'
+import { useTheme } from '../theme/useTheme.ts'
 import { useReducedMotion } from '../view/useReducedMotion.ts'
 import { usePhoneViewport } from '../view/usePhoneViewport.ts'
 import { useView } from '../view/useView.ts'
@@ -30,7 +32,7 @@ const Scene = dynamic(() => import('../scene/Scene.tsx').then((m) => m.Scene), {
 
 /**
  * The scene with the Overview's flat land (the sea alone until it has loaded, or if it can't) and
- * the fine land of the Close-up being entered, shown or left, the Vessels streamed from the worker and the Feed Notice when they may not be current, the place names, the Strait markers, the top bar with the Vessel count, the Strait buttons and search, and the Close-up panel with its Back button. `data-view` names the view
+ * the fine land of the Close-up being entered, shown or left, the Vessels streamed from the worker and the Feed Notice when they may not be current, the place names, the Strait markers, the top bar with the Vessel count, the Strait buttons, search and the dark mode switch, and the Close-up panel with its Back button. `data-view` names the view
  * state and `data-picked` the picked Vessel's MMSI, for the journeys in `e2e/`.
  *
  * Clicking a Vessel and choosing a search result (VesselSearch, in the top bar) both go
@@ -60,12 +62,14 @@ export function OverviewStage() {
   const hover = useCallback((at: VesselHover | null) => hoverName.current?.(at), [])
   const closeCard = useCallback(() => dispatch({ type: 'closeCard' }), [dispatch])
   const escape = useCallback(() => dispatch({ type: 'escape' }), [dispatch])
+  const [theme] = useTheme()
   const entering = view.kind === 'flyingToStrait' || view.kind === 'closeUp' ? view.strait : null
 
   return (
     <div className={styles.stage} data-view={view.kind} data-picked={picked ?? undefined}>
       <Scene
         className={styles.scene}
+        palette={MAP_PALETTES[theme]}
         land={land.land}
         closeUp={closeUp.land}
         view={view}
@@ -85,10 +89,8 @@ export function OverviewStage() {
       {view.kind === 'overview' ? <StraitMarkers markersRef={markers} onPick={pick} /> : null}
       <FeedNotice className={styles.notice} notice={notice} />
       <div className={styles.controls}>
-        <Surface variant="glass" className={styles.topBar} render={<header />}>
-          <h1 className={styles.title}>
-            <Text variant="heading-sm">Strait Watch</Text>
-          </h1>
+        <header className={`glass ${styles.topBar}`}>
+          <h1 className={styles.title}>Strait Watch</h1>
           <VesselCount className={styles.count} store={feed.store} />
           <StraitButtons
             className={styles.straits}
@@ -97,7 +99,8 @@ export function OverviewStage() {
             onViewEvent={dispatch}
           />
           <VesselSearch className={styles.search} store={feed.store} onPick={pickVessel} />
-        </Surface>
+          <ThemeToggle />
+        </header>
         {entering ? (
           <CloseUpPanel
             strait={entering}
@@ -105,18 +108,18 @@ export function OverviewStage() {
             onBack={() => dispatch({ type: 'back' })}
           />
         ) : null}
+        {picked === null ? null : (
+          <VesselCard
+            key={picked}
+            store={feed.store}
+            mmsi={picked}
+            anchor={phone ? 'bottom' : 'right'}
+            onClose={closeCard}
+            onEscape={escape}
+            panelRef={card}
+          />
+        )}
       </div>
-      {picked === null ? null : (
-        <VesselCard
-          key={picked}
-          store={feed.store}
-          mmsi={picked}
-          anchor={phone ? 'bottom' : 'right'}
-          onClose={closeCard}
-          onEscape={escape}
-          panelRef={card}
-        />
-      )}
     </div>
   )
 }

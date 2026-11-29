@@ -7,3 +7,6 @@ next-env.d.ts
 out
 .claude/skills
 .cache
+
+# Installed with `npx skills add` (skills-lock.json); kept as published.
+.agents/

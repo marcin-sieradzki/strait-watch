@@ -1,4 +1,3 @@
-import { Text } from '@mylder/perron'
 import type { RefObject } from 'react'
 import type { ViewState } from '../view/view.ts'
 import styles from './PlaceLabels.module.css'
@@ -20,11 +19,9 @@ export function PlaceLabels({
   return (
     <div className={styles.layer} aria-hidden>
       {placesShown(view).map(({ name }) => (
-        <Text
+        <span
           key={name}
           className={styles.label}
-          variant="caption"
-          emphasis="secondary"
           ref={(element) => {
             if (!element) return
             labelsRef.current.set(name, element)
@@ -34,7 +31,7 @@ export function PlaceLabels({
           }}
         >
           {name}
-        </Text>
+        </span>
       ))}
     </div>
   )

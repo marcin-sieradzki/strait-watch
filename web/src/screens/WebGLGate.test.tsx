@@ -1,4 +1,3 @@
-import { PerronProvider } from '@mylder/perron'
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { WebGLGate } from './WebGLGate.tsx'
@@ -10,11 +9,9 @@ afterEach(() => {
 
 function renderGate() {
   render(
-    <PerronProvider locale="en">
-      <WebGLGate>
-        <p>the scene</p>
-      </WebGLGate>
-    </PerronProvider>,
+    <WebGLGate>
+      <p>the scene</p>
+    </WebGLGate>,
   )
 }
 
