@@ -18,11 +18,14 @@ const FILL = 0.94
 
 /**
  * Where the Overview camera stands for a viewport of this aspect (width / height): the closest
- * spot at that pitch from which the whole Watch Area is on screen.
+ * spot at that pitch from which the whole Watch Area is on screen. With `covered`, the share of the
+ * width that a panel over the screen's right side hides (the Vessel table), it is the spot from
+ * which the Watch Area fits the part left free once the lens is shifted there (`centreInFree`),
+ * so nothing on it sits under the panel.
  */
-export function overviewCamera(aspect: number): CameraView {
+export function overviewCamera(aspect: number, covered = 0): CameraView {
   const target = scenePoint(boxCentre(WATCH_AREA.utm))
-  const distance = framingDistance(WATCH_AREA.utm, aspect, TILT, FILL)
+  const distance = framingDistance(WATCH_AREA.utm, aspect, TILT, FILL, covered)
   const camera = new PerspectiveCamera(FOV, aspect)
   standSouthOf(camera, target, distance, TILT)
   return {

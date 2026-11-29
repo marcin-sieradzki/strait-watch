@@ -1,6 +1,7 @@
 import { WATCH_AREA } from '@strait-watch/ais'
 import { PerspectiveCamera, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
+import { centreInFree } from './frame.ts'
 import { overviewCamera, placeCamera } from './overview-camera.ts'
 import { scenePoint } from './space.ts'
 
@@ -15,9 +16,10 @@ function watchAreaCorners(): Vector3[] {
   ].map((corner) => scenePoint(corner))
 }
 
-function cameraFor(aspect: number): PerspectiveCamera {
+function cameraFor(aspect: number, covered = 0): PerspectiveCamera {
   const camera = new PerspectiveCamera(50, aspect)
-  placeCamera(camera, overviewCamera(aspect))
+  centreInFree(camera, covered)
+  placeCamera(camera, overviewCamera(aspect, covered))
   return camera
 }
 
@@ -56,5 +58,30 @@ describe('the Overview camera', () => {
     const southOnScreen = scenePoint({ x: minX, y: minY }).project(camera)
     const northOnScreen = scenePoint({ x: minX, y: maxY }).project(camera)
     expect(northOnScreen.y).toBeGreaterThan(southOnScreen.y)
+  })
+
+  it('with the right of the screen covered and the lens shifted, frames the whole Watch Area in the part left free', () => {
+    // A 1280×720 window with the Vessel table over its right 528 px.
+    const aspect = 1280 / 720
+    const covered = 528 / 1280
+    const camera = cameraFor(aspect, covered)
+    const freeRight = 1 - 2 * covered
+    const ndc = watchAreaCorners().map((corner) => corner.project(camera))
+    for (const point of ndc) {
+      expect(point.x).toBeGreaterThanOrEqual(-1)
+      expect(point.x).toBeLessThanOrEqual(freeRight)
+      expect(Math.abs(point.y)).toBeLessThanOrEqual(1)
+    }
+    // Centred in the free part, and filling it.
+    const { minX, minY, maxX, maxY } = WATCH_AREA.utm
+    const centre = scenePoint({ x: (minX + maxX) / 2, y: (minY + maxY) / 2 }).project(camera)
+    expect(centre.x).toBeCloseTo(-covered, 2)
+    const spanX = Math.max(...ndc.map((p) => p.x)) - Math.min(...ndc.map((p) => p.x))
+    const spanY = Math.max(...ndc.map((p) => p.y)) - Math.min(...ndc.map((p) => p.y))
+    expect(Math.max(spanX / (2 - 2 * covered), spanY / 2)).toBeGreaterThan(0.8)
+  })
+
+  it('frames as before with nothing covered', () => {
+    expect(overviewCamera(16 / 9, 0)).toEqual(overviewCamera(16 / 9))
   })
 })
