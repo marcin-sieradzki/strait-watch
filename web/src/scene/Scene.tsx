@@ -3,8 +3,8 @@
 import {
   STRAITS,
   WATCH_AREA,
+  boxCentre,
   straitById,
-  toScene,
   type LandShape,
   type Mmsi,
   type StraitId,
@@ -45,11 +45,11 @@ import { limitCloseUpOrbit, limitOrbit, stepOrbit } from './orbit.ts'
 import { overviewCamera, placeCamera } from './overview-camera.ts'
 import { SEA } from './colours.ts'
 import { RENDER_ORDER } from './render-order.ts'
-import { seaLevelPoint } from './space.ts'
+import { screenPoint } from './screen-anchor.ts'
+import { scenePoint } from './space.ts'
 
 const { minX, minY, maxX, maxY } = WATCH_AREA.utm
-const centre = toScene((minX + maxX) / 2, (minY + maxY) / 2)
-const SEA_CENTRE = seaLevelPoint(centre.x, centre.y).toArray()
+const SEA_CENTRE = scenePoint(boxCentre(WATCH_AREA.utm)).toArray()
 /** The sea reaches far past the Watch Area, so its edge is lost in the fog from any allowed view. */
 const SEA_SIZE: [number, number] = [(maxX - minX) * 20, (maxY - minY) * 20]
 
@@ -365,26 +365,19 @@ function coveredRight(canvas: HTMLElement, cover: HTMLElement | null): number {
  */
 function StraitMarkers({ markersRef }: { markersRef: RefObject<Map<StraitId, HTMLElement>> }) {
   const points = useMemo(
-    () =>
-      STRAITS.map((strait) => {
-        const at = toScene(strait.centre.x, strait.centre.y)
-        return { id: strait.id, point: seaLevelPoint(at.x, at.y) }
-      }),
+    () => STRAITS.map((strait) => ({ id: strait.id, point: scenePoint(strait.centre) })),
     [],
   )
-  const projected = useMemo(() => new Vector3(), [])
+  const screen = useMemo(() => ({ x: 0, y: 0 }), [])
 
   useFrame(({ camera, size }) => {
     for (const { id, point } of points) {
       const marker = markersRef.current.get(id)
       if (!marker) continue
-      projected.copy(point).project(camera)
-      const onScreen =
-        projected.z < 1 && Math.abs(projected.x) <= 1.05 && Math.abs(projected.y) <= 1.05
-      marker.style.visibility = onScreen ? 'visible' : 'hidden'
-      if (!onScreen) continue
-      const x = (projected.x * 0.5 + 0.5) * size.width
-      const y = (-projected.y * 0.5 + 0.5) * size.height
+      const at = screenPoint(point, camera, size, screen)
+      marker.style.visibility = at ? 'visible' : 'hidden'
+      if (!at) continue
+      const { x, y } = at
       marker.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`
     }
   })

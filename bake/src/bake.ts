@@ -3,12 +3,19 @@
  * land inside the spec's extent, projected to UTM 32N, clipped, unioned, simplified and
  * triangulated (land-mesh.ts). Deterministic: the same sources and specs give the same bytes.
  */
-import { SCENE_ORIGIN, encodeLandShape, fromUtm, toUtm, type UtmBox } from '@strait-watch/ais'
+import {
+  SCENE_ORIGIN,
+  encodeLandShape,
+  fromUtm,
+  toUtm,
+  type LatLonBox,
+  type UtmBox,
+} from '@strait-watch/ais'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { landMesh } from './land-mesh.ts'
-import { loadLandPolygons, type Download, type LatLonBox, type Polygon } from './sources.ts'
+import { loadLandPolygons, type Download, type Polygon } from './sources.ts'
 
 /** One file the bake writes. */
 export type LandFileSpec = {

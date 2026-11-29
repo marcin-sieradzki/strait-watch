@@ -1,5 +1,12 @@
 import { readFileSync } from 'node:fs'
-import { SSE_EVENT, type BatchEvent, type SnapshotEvent } from '@strait-watch/ais'
+import {
+  HEARTBEAT_FRAME,
+  SSE_EVENT,
+  STREAM_PREAMBLE,
+  encodeEvent,
+  type BatchEvent,
+  type SnapshotEvent,
+} from '@strait-watch/ais'
 // The worker's own Capture replay and Vessel Registry build the events, so the stream a test
 // feeds the Feed Client is the one the worker would send for the same Capture (ADR 0009).
 import { captureSource } from '../../../../worker/src/capture.ts'
@@ -81,7 +88,7 @@ export function captureFeed({ capture = WATCH_AREA_CAPTURE }: { capture?: string
     },
     sendSnapshot() {
       const snapshot: SnapshotEvent = { serverTime: clock.now(), vessels: registry.snapshot() }
-      push('retry: 3000\n\n' + frame(SSE_EVENT.snapshot, snapshot))
+      push(STREAM_PREAMBLE + encodeEvent(SSE_EVENT.snapshot, snapshot))
     },
     /** Replays `ms` of the Capture, sending a batch at the end of each second that changed something. */
     stream(ms: number) {
@@ -90,12 +97,16 @@ export function captureFeed({ capture = WATCH_AREA_CAPTURE }: { capture?: string
         const changes = registry.takeChanges()
         if (!changes) continue
         const batch: BatchEvent = { serverTime: clock.now(), ...changes }
-        push(frame(SSE_EVENT.batch, batch))
+        push(encodeEvent(SSE_EVENT.batch, batch))
       }
+    },
+    /** Sends `text` as it is, for frames the worker would never send. */
+    sendRaw(text: string) {
+      push(text)
     },
     /** Sends the worker's heartbeat comment. */
     ping() {
-      push(': ping\n\n')
+      push(HEARTBEAT_FRAME)
     },
     /** Ends the stream, as the worker does when it stops. */
     end() {
@@ -118,8 +129,4 @@ export function captureFeed({ capture = WATCH_AREA_CAPTURE }: { capture?: string
       answer = 'stream'
     },
   }
-}
-
-function frame(event: string, data: unknown): string {
-  return `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`
 }

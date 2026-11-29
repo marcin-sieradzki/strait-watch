@@ -19,7 +19,7 @@ export type ViewEvent =
   /** The visitor asks for a Strait's Close-up. */
   | { type: 'pickStrait'; strait: StraitId }
   /**
-   * The visitor picks a Vessel, in `strait` (picking/strait-at.ts) or in none. Built by
+   * The visitor picks a Vessel, in `strait` (`straitAt` in the shared geo) or in none. Built by
    * picking/pick-vessel.ts from the Vessel Store, for a click and a search result alike.
    */
   | { type: 'pickVessel'; mmsi: Mmsi; strait: StraitId | null }

@@ -1,10 +1,9 @@
 'use client'
 
-import { toScene } from '@strait-watch/ais'
 import { useFrame } from '@react-three/fiber'
 import { useMemo, type RefObject } from 'react'
-import { Vector3 } from 'three'
-import { seaLevelPoint } from '../scene/space.ts'
+import { screenPoint } from '../scene/screen-anchor.ts'
+import { scenePoint } from '../scene/space.ts'
 import { PLACES } from './places.ts'
 
 /**
@@ -17,27 +16,17 @@ export function PlaceLabelPlacer({
 }: {
   labelsRef: RefObject<Map<string, HTMLElement>>
 }) {
-  const points = useMemo(
-    () =>
-      PLACES.map(({ name, at }) => {
-        const scene = toScene(at.x, at.y)
-        return { name, point: seaLevelPoint(scene.x, scene.y) }
-      }),
-    [],
-  )
-  const projected = useMemo(() => new Vector3(), [])
+  const points = useMemo(() => PLACES.map(({ name, at }) => ({ name, point: scenePoint(at) })), [])
+  const screen = useMemo(() => ({ x: 0, y: 0 }), [])
 
   useFrame(({ camera, size }) => {
     for (const { name, point } of points) {
       const label = labelsRef.current.get(name)
       if (!label) continue
-      projected.copy(point).project(camera)
-      const onScreen =
-        projected.z < 1 && Math.abs(projected.x) <= 1.05 && Math.abs(projected.y) <= 1.05
-      label.style.visibility = onScreen ? 'visible' : 'hidden'
-      if (!onScreen) continue
-      const x = (projected.x * 0.5 + 0.5) * size.width
-      const y = (-projected.y * 0.5 + 0.5) * size.height
+      const at = screenPoint(point, camera, size, screen)
+      label.style.visibility = at ? 'visible' : 'hidden'
+      if (!at) continue
+      const { x, y } = at
       label.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`
     }
   })

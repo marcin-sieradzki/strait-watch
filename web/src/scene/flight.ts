@@ -4,11 +4,11 @@
  * in log space through a peak, so long hops rise and land. With reduced motion a flight is a short
  * fade instead: a veil covers the screen, the camera cuts, the veil lifts.
  */
-import { toScene, type Strait, type UtmBox } from '@strait-watch/ais'
+import { boxCentre, type Strait, type UtmBox } from '@strait-watch/ais'
 import { MathUtils, Vector3 } from 'three'
 import { framingDistance } from './frame.ts'
 import { overviewCamera } from './overview-camera.ts'
-import { seaLevelPoint } from './space.ts'
+import { scenePoint } from './space.ts'
 
 /**
  * Where an orbit camera stands, around what it looks at: `polar` from straight up, `azimuth` round
@@ -78,9 +78,8 @@ export function overviewPose(aspect: number): CameraPose {
  * edges stay off to the sides.
  */
 export function closeUpPose(strait: Strait, aspect: number): CameraPose {
-  const centre = toScene(strait.centre.x, strait.centre.y)
   return {
-    target: seaLevelPoint(centre.x, centre.y),
+    target: scenePoint(strait.centre),
     distance: framingDistance(middleOf(strait.extent), aspect, CLOSE_UP_POLAR, 1),
     polar: CLOSE_UP_POLAR,
     azimuth: 0,
@@ -91,8 +90,7 @@ export function closeUpPose(strait: Strait, aspect: number): CameraPose {
 function middleOf(box: UtmBox): UtmBox {
   const halfWidth = ((box.maxX - box.minX) * CLOSE_UP_FRAMED_SHARE) / 2
   const halfHeight = ((box.maxY - box.minY) * CLOSE_UP_FRAMED_SHARE) / 2
-  const x = (box.minX + box.maxX) / 2
-  const y = (box.minY + box.maxY) / 2
+  const { x, y } = boxCentre(box)
   return { minX: x - halfWidth, minY: y - halfHeight, maxX: x + halfWidth, maxY: y + halfHeight }
 }
 

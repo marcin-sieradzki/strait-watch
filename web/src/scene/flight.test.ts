@@ -2,7 +2,7 @@ import { STRAITS, toScene } from '@strait-watch/ais'
 import { PerspectiveCamera, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
 import { FOV } from './frame.ts'
-import { seaLevelPoint } from './space.ts'
+import { scenePoint } from './space.ts'
 import {
   closeUpPose,
   flightAt,
@@ -76,10 +76,7 @@ describe('the Close-up camera', () => {
       it(`frames the middle of ${strait.name}’s Close-up, its edges off screen, on ${label}`, () => {
         const camera = cameraAt(closeUpPose(strait, aspect), aspect)
         const { minX, minY, maxX, maxY } = strait.extent
-        const onScreen = (x: number, y: number) => {
-          const at = toScene(x, y)
-          return seaLevelPoint(at.x, at.y).project(camera)
-        }
+        const onScreen = (x: number, y: number) => scenePoint({ x, y }).project(camera)
         // The middle 60%, the strait and both its shores, is all on screen, filling one axis.
         const [x0, x1] = [minX + 0.2 * (maxX - minX), maxX - 0.2 * (maxX - minX)]
         const [y0, y1] = [minY + 0.2 * (maxY - minY), maxY - 0.2 * (maxY - minY)]
@@ -103,8 +100,8 @@ describe('the Close-up camera', () => {
     // dissolves it there.
     it(`keeps ${strait.name}’s near (south) edge off a wide screen`, () => {
       const camera = cameraAt(closeUpPose(strait, 16 / 9), 16 / 9)
-      const at = toScene((strait.extent.minX + strait.extent.maxX) / 2, strait.extent.minY)
-      expect(seaLevelPoint(at.x, at.y).project(camera).y).toBeLessThan(-1)
+      const at = { x: (strait.extent.minX + strait.extent.maxX) / 2, y: strait.extent.minY }
+      expect(scenePoint(at).project(camera).y).toBeLessThan(-1)
     })
   }
 })

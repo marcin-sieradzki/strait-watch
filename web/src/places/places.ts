@@ -2,7 +2,7 @@
  * The place names drawn over the map: a fixed list of towns by lat/lon, projected once into UTM 32N
  * (ADR 0011). Pure: which names a view shows, and where each one stands.
  */
-import { straitById, toUtm, type Utm } from '@strait-watch/ais'
+import { boxContains, straitById, toUtm, type Utm } from '@strait-watch/ais'
 import type { ViewState } from '../view/view.ts'
 
 export type Place = {
@@ -42,6 +42,6 @@ export const PLACES: readonly Place[] = [
 export function placesShown(view: ViewState): readonly Place[] {
   if (view.kind === 'overview') return PLACES.filter((p) => p.inOverview)
   if (view.kind !== 'closeUp') return []
-  const { minX, minY, maxX, maxY } = straitById(view.strait).extent
-  return PLACES.filter(({ at }) => at.x >= minX && at.x <= maxX && at.y >= minY && at.y <= maxY)
+  const { extent } = straitById(view.strait)
+  return PLACES.filter(({ at }) => boxContains(extent, at))
 }

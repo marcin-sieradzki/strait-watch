@@ -4,8 +4,14 @@ import {
   SCENE_ORIGIN,
   STRAITS,
   WATCH_AREA,
+  boxAround,
+  boxCentre,
+  boxContains,
+  boxesMeet,
   fromUtm,
   isInWatchArea,
+  latLonBoxesMeet,
+  straitAt,
   toScene,
   toUtm,
 } from './index.ts'
@@ -44,6 +50,60 @@ describe('the projection', () => {
     const { lat, lon } = fromUtm(BORNHOLM.x, BORNHOLM.y)
     expect(lat).toBeCloseTo(BORNHOLM.lat, 7)
     expect(lon).toBeCloseTo(BORNHOLM.lon, 7)
+  })
+})
+
+describe('boxes', () => {
+  const box = { minX: 100, minY: 200, maxX: 300, maxY: 600 }
+
+  it('hold the points inside them, edges and corners included', () => {
+    expect(boxContains(box, { x: 150, y: 400 })).toBe(true)
+    expect(boxContains(box, { x: 100, y: 200 })).toBe(true)
+    expect(boxContains(box, { x: 300, y: 600 })).toBe(true)
+    expect(boxContains(box, { x: 300, y: 450 })).toBe(true)
+  })
+
+  it('do not hold a point just past any edge', () => {
+    expect(boxContains(box, { x: 99.9, y: 400 })).toBe(false)
+    expect(boxContains(box, { x: 300.1, y: 400 })).toBe(false)
+    expect(boxContains(box, { x: 150, y: 199.9 })).toBe(false)
+    expect(boxContains(box, { x: 150, y: 600.1 })).toBe(false)
+  })
+
+  it('meet when they overlap, or only touch along an edge or at a corner', () => {
+    expect(boxesMeet(box, { minX: 250, minY: 500, maxX: 900, maxY: 900 })).toBe(true)
+    expect(boxesMeet(box, { minX: 150, minY: 300, maxX: 160, maxY: 310 })).toBe(true)
+    expect(boxesMeet(box, { minX: 300, minY: 0, maxX: 400, maxY: 250 })).toBe(true)
+    expect(boxesMeet(box, { minX: 300, minY: 600, maxX: 400, maxY: 700 })).toBe(true)
+  })
+
+  it('do not meet when a gap lies between them on either axis', () => {
+    expect(boxesMeet(box, { minX: 301, minY: 200, maxX: 400, maxY: 600 })).toBe(false)
+    expect(boxesMeet(box, { minX: 0, minY: 0, maxX: 99, maxY: 900 })).toBe(false)
+    expect(boxesMeet(box, { minX: 100, minY: 601, maxX: 300, maxY: 700 })).toBe(false)
+    expect(boxesMeet(box, { minX: 100, minY: 0, maxX: 300, maxY: 199 })).toBe(false)
+  })
+
+  it('have their centre halfway along each axis', () => {
+    expect(boxCentre(box)).toEqual({ x: 200, y: 400 })
+  })
+
+  it('can be drawn tight around a set of points', () => {
+    const points = [
+      { x: 5, y: -2 },
+      { x: -3, y: 7 },
+      { x: 1, y: 1 },
+    ]
+    expect(boxAround(points)).toEqual({ minX: -3, minY: -2, maxX: 5, maxY: 7 })
+    expect(boxAround([{ x: 4, y: 9 }])).toEqual({ minX: 4, minY: 9, maxX: 4, maxY: 9 })
+  })
+
+  it('meet in lat/lon by the same rule, edges counting', () => {
+    const area = { south: 54, west: 8, north: 58, east: 15 }
+    expect(latLonBoxesMeet(area, { south: 57, west: 14, north: 59, east: 16 })).toBe(true)
+    expect(latLonBoxesMeet(area, { south: 58, west: 15, north: 59, east: 16 })).toBe(true)
+    expect(latLonBoxesMeet(area, { south: 58.1, west: 9, north: 59, east: 10 })).toBe(false)
+    expect(latLonBoxesMeet(area, { south: 55, west: 2, north: 56, east: 7.9 })).toBe(false)
   })
 })
 
@@ -101,6 +161,12 @@ describe('the Watch Area', () => {
     expect(isInWatchArea(58.5, 10.0)).toBe(false)
     expect(isInWatchArea(55.0, 16.0)).toBe(false)
   })
+
+  it('counts a position on its edge as inside', () => {
+    expect(isInWatchArea(54.4, 10.0)).toBe(true)
+    expect(isInWatchArea(56.0, 15.3)).toBe(true)
+    expect(isInWatchArea(58.0, 7.5)).toBe(true)
+  })
 })
 
 describe('the Strait registry', () => {
@@ -142,5 +208,41 @@ describe('the Strait registry', () => {
       expect(extent.minY).toBeGreaterThan(WATCH_AREA.utm.minY)
       expect(extent.maxY).toBeLessThan(WATCH_AREA.utm.maxY)
     }
+  })
+
+  it('has no two Close-up extents that overlap or touch, so a position is in one Strait at most', () => {
+    for (const [i, a] of STRAITS.entries()) {
+      for (const b of STRAITS.slice(i + 1)) {
+        const apart =
+          a.extent.maxX < b.extent.minX ||
+          b.extent.maxX < a.extent.minX ||
+          a.extent.maxY < b.extent.minY ||
+          b.extent.maxY < a.extent.minY
+        expect(apart, `${a.id} and ${b.id}`).toBe(true)
+      }
+    }
+  })
+})
+
+// Known-good points in UTM 32N metres, worked out by hand from the registry's centres and its
+// 10 km half-side, not read back from the registry.
+describe('the Strait a Vessel is in', () => {
+  it('is the Strait whose Close-up extent holds its position', () => {
+    // Øresund's centre, and a point 9.9 km north-east of it.
+    expect(straitAt({ x: 728_031, y: 6_215_462 })).toBe('oresund')
+    expect(straitAt({ x: 737_931, y: 6_225_362 })).toBe('oresund')
+    expect(straitAt({ x: 628_779, y: 6_133_391 })).toBe('storebaelt')
+    expect(straitAt({ x: 546_746, y: 6_150_682 })).toBe('lillebaelt')
+    expect(straitAt({ x: 596_471, y: 6_399_804 })).toBe('skagen')
+  })
+
+  it('counts a position on the extent’s edge as inside', () => {
+    expect(straitAt({ x: 718_031, y: 6_205_462 })).toBe('oresund')
+  })
+
+  it('is none just outside an extent, or out in the Kattegat away from every Strait', () => {
+    expect(straitAt({ x: 738_032, y: 6_215_462 })).toBeNull()
+    expect(straitAt({ x: 728_031, y: 6_205_461 })).toBeNull()
+    expect(straitAt({ x: 640_000, y: 6_300_000 })).toBeNull()
   })
 })

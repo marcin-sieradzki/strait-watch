@@ -1,4 +1,4 @@
-import type { Utm, UtmBox } from '@strait-watch/ais'
+import { SCENE_ORIGIN, type Utm, type UtmBox } from '@strait-watch/ais'
 import { Vector3, Vector4 } from 'three'
 
 /**
@@ -16,6 +16,14 @@ export function seaLevelPoint(
 }
 
 /**
+ * A UTM 32N point in scene space, `height` metres above the sea: `seaLevelPoint` of its offset
+ * from `SCENE_ORIGIN`. Written into `out` when given.
+ */
+export function scenePoint(p: Utm, height = 0, out = new Vector3()): Vector3 {
+  return seaLevelPoint(p.x - SCENE_ORIGIN.x, p.y - SCENE_ORIGIN.y, height, out)
+}
+
+/**
  * The same point on the sea as `seaLevelPoint`, written as x, y, z into `out` from `at`, for
  * vertex buffers built a vertex at a time.
  */
@@ -30,12 +38,12 @@ export function writeSeaLevel(
   out[at + 2] = -sceneY
 }
 
-/** A UTM box as scene space minX, minZ, maxX, maxZ, for points relative to `origin`. */
-export function sceneBox(extent: UtmBox, origin: Utm): Vector4 {
+/** A UTM box as scene space minX, minZ, maxX, maxZ. */
+export function sceneBox(extent: UtmBox): Vector4 {
   return new Vector4(
-    extent.minX - origin.x,
-    -(extent.maxY - origin.y),
-    extent.maxX - origin.x,
-    -(extent.minY - origin.y),
+    extent.minX - SCENE_ORIGIN.x,
+    -(extent.maxY - SCENE_ORIGIN.y),
+    extent.maxX - SCENE_ORIGIN.x,
+    -(extent.minY - SCENE_ORIGIN.y),
   )
 }

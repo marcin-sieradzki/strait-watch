@@ -1,7 +1,7 @@
-import { WATCH_AREA, toScene } from '@strait-watch/ais'
+import { WATCH_AREA, boxCentre } from '@strait-watch/ais'
 import { PerspectiveCamera } from 'three'
 import { FOV, framingDistance, standSouthOf } from './frame.ts'
-import { seaLevelPoint } from './space.ts'
+import { scenePoint } from './space.ts'
 
 export type CameraView = {
   position: [number, number, number]
@@ -21,9 +21,7 @@ const FILL = 0.94
  * spot at that pitch from which the whole Watch Area is on screen.
  */
 export function overviewCamera(aspect: number): CameraView {
-  const { minX, minY, maxX, maxY } = WATCH_AREA.utm
-  const centre = toScene((minX + maxX) / 2, (minY + maxY) / 2)
-  const target = seaLevelPoint(centre.x, centre.y)
+  const target = scenePoint(boxCentre(WATCH_AREA.utm))
   const distance = framingDistance(WATCH_AREA.utm, aspect, TILT, FILL)
   const camera = new PerspectiveCamera(FOV, aspect)
   standSouthOf(camera, target, distance, TILT)

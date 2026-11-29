@@ -67,6 +67,41 @@ export const BATCH_INTERVAL_MS = 1_000
 /** How often the worker sends a heartbeat comment (`: ping`). */
 export const HEARTBEAT_INTERVAL_MS = 15_000
 
+/** What each named event carries. */
+type FeedEvents = { snapshot: SnapshotEvent; batch: BatchEvent }
+
+/** A decoded `snapshot` or `batch`. */
+export type FeedEvent =
+  { kind: 'snapshot'; event: SnapshotEvent } | { kind: 'batch'; event: BatchEvent }
+
+/** What opens every stream, before the snapshot: browsers retry a dropped stream after 3 s. */
+export const STREAM_PREAMBLE = 'retry: 3000\n\n'
+
+/** The heartbeat: a comment-only frame. */
+export const HEARTBEAT_FRAME = ': ping\n\n'
+
+/** One named SSE event. JSON.stringify output has no raw newlines, so one data line is enough. */
+export function encodeEvent<K extends keyof FeedEvents>(name: K, data: FeedEvents[K]): string {
+  return `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`
+}
+
+/**
+ * Reads one event's name and data back: null for a name the feed doesn't send, or data that isn't
+ * JSON. The JSON is trusted to have the event's shape, as the worker wrote it.
+ */
+export function decodeFeedEvent(name: string, data: string): FeedEvent | null {
+  if (name !== SSE_EVENT.snapshot && name !== SSE_EVENT.batch) return null
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(data)
+  } catch {
+    return null
+  }
+  return name === SSE_EVENT.snapshot
+    ? { kind: 'snapshot', event: parsed as SnapshotEvent }
+    : { kind: 'batch', event: parsed as BatchEvent }
+}
+
 /**
  * What `GET /health` answers, always with status 200 so a quiet feed doesn't fail Fly's checks:
  * how long since the last feed message (null before the first), and how many Vessels and
