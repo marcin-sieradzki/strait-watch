@@ -7,6 +7,12 @@ A live 3D view of ship traffic in Danish waters. A flat, dark map of the Danish 
 - Specs: issues #1 (Overview and Close-ups, first as a point cloud), #2 (live feed worker), #3 (Vessels in the scene) and #24 (the flat map). Their tickets are sub-issues.
 - Prototype this grows from: home-repo PR 5 (`prototypes/`), a plain Three.js overview of Danish waters with four strait close-ups.
 
+## How it works
+
+![Strait Watch architecture: aisstream.io over a WebSocket into one Fly.io worker (Live source, Vessel Registry, Broadcaster), SSE to each browser's Feed Client, Vessel Store and views; Upstash Redis as a warm-start cache; GitHub main deploys the worker through a GitHub Action and the web app through Vercel.](docs/architecture.svg)
+
+One worker on Fly.io holds the only aisstream connection and keeps a Vessel Registry of every ship in the Watch Area. It streams the registry to every browser over Server-Sent Events: a snapshot on connect, then a batch at most once a second and a heartbeat every 15 seconds. Upstash Redis only lets a restarted worker show ships at once. Vercel serves the Next.js app and the baked land; the browser draws the map and the ships. More in [docs/architecture.md](docs/architecture.md).
+
 ## Settled (grill-with-docs, 2026-11-28)
 
 - A portfolio demo: free tiers, best-effort uptime, no accounts.
