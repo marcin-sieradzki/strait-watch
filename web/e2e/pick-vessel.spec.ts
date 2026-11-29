@@ -57,6 +57,38 @@ async function clickVesselNearOresund(
   return false
 }
 
+/**
+ * Pans the Overview (a right-button drag) until Øresund's marker is centred `x` px across. A drag
+ * doesn't move the map 1:1 with the pointer (it pans the sea under a tilted camera, and glides on
+ * after), so this
+ * measures the marker after each drag and drags again by what is left, scaled by how far the last
+ * drag moved it.
+ */
+async function dragOresundTo(page: Page, x: number): Promise<void> {
+  const marker = page.getByRole('button', { name: 'Fly into Øresund' })
+  let gain = 1
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const box = await marker.boundingBox()
+    if (!box) throw new Error('Øresund’s marker is off screen')
+    const at = box.x + box.width / 2
+    const off = x - at
+    if (Math.abs(off) < 12) return
+    // Grab the map just below the marker, so the drag starts on the canvas.
+    const y = box.y + box.height + 12
+    const by = off / gain
+    await page.mouse.move(at, y)
+    await page.mouse.down({ button: 'right' })
+    await page.mouse.move(at + by, y, { steps: 8 })
+    await page.mouse.up({ button: 'right' })
+    // The orbit is damped: the map glides on a little after the drag ends.
+    await page.waitForTimeout(800)
+    const after = await marker.boundingBox()
+    if (!after) throw new Error('Øresund’s marker went off screen while dragging')
+    const moved = after.x + after.width / 2 - at
+    if (Math.abs(moved) > 1) gain = Math.min(4, Math.max(0.25, moved / by))
+  }
+}
+
 test('clicks a Vessel in Øresund, flies into the Close-up with its Card, and Esc undoes each step', async ({
   page,
 }) => {
@@ -64,23 +96,17 @@ test('clicks a Vessel in Øresund, flies into the Close-up with its Card, and Es
   await expect(view(page)).toHaveAttribute('data-view', 'overview')
   // In the Overview a Strait's extent is only a few px across, mostly under its marker: zoom in
   // so its Vessels show around the marker. Zooming closes in on the middle of the map beside the
-  // Vessel table and spreads the rest outwards, which would carry Øresund (east of that middle)
-  // under the table: first drag it there, as a visitor would, with the right button (pan).
-  const marker = await page.getByRole('button', { name: 'Fly into Øresund' }).boundingBox()
+  // Vessel table and spreads the rest outwards, which carries Øresund (east of that middle) off
+  // towards the table: keep dragging it back to the middle between zoom steps, as a visitor would.
   const table = await page.getByRole('button', { name: /^Vessels/ }).boundingBox()
-  expect(marker && table).toBeTruthy()
-  const from = { x: marker!.x + marker!.width / 2, y: marker!.y + marker!.height + 12 }
-  const to = { x: table!.x / 2, y: from.y }
-  await page.mouse.move(from.x, from.y)
-  await page.mouse.down({ button: 'right' })
-  await page.mouse.move(to.x, to.y, { steps: 10 })
-  await page.mouse.up({ button: 'right' })
-  await page.waitForTimeout(500)
-  await page.mouse.move(to.x, to.y)
+  expect(table).toBeTruthy()
+  const middleX = table!.x / 2
   for (let i = 0; i < ZOOM_TICKS; i++) {
+    if (i % 3 === 0) await dragOresundTo(page, middleX)
     await page.mouse.wheel(0, -200)
     await page.waitForTimeout(50)
   }
+  await dragOresundTo(page, middleX)
   await page.waitForTimeout(1_000)
 
   // Vessels arrive with the stream's snapshot; a Vessel just outside the Strait opens its Card in
